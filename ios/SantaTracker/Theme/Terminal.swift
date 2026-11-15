@@ -15,8 +15,8 @@ extension View {
     /// Soft phosphor glow around green text
     func phosphorGlow(strong: Bool = false) -> some View {
         self
-            .shadow(color: Terminal.green.opacity(strong ? 0.9 : 0.7), radius: strong ? 5 : 3)
-            .shadow(color: Terminal.green.opacity(0.35), radius: strong ? 14 : 9)
+            .shadow(color: Terminal.green.opacity(strong ? 0.6 : 0.4), radius: strong ? 3 : 2)
+            .shadow(color: Terminal.green.opacity(strong ? 0.25 : 0.15), radius: strong ? 8 : 6)
     }
 }
 
@@ -59,7 +59,7 @@ struct CommandButtonStyle: ButtonStyle {
                 Rectangle()
                     .strokeBorder(border, style: StrokeStyle(lineWidth: 1, dash: kind == .disabled ? [4, 3] : []))
             )
-            .shadow(color: glow, radius: kind == .normal ? 6 : 10)
+            .shadow(color: glow, radius: kind == .normal ? 3 : 5)
             .opacity(kind == .disabled ? 0.5 : 1)
     }
 
@@ -91,9 +91,9 @@ struct CommandButtonStyle: ButtonStyle {
 
     private var glow: Color {
         switch kind {
-        case .primary: return Terminal.green.opacity(0.5)
-        case .live: return Terminal.liveRed.opacity(0.5)
-        case .normal: return Terminal.green.opacity(0.25)
+        case .primary: return Terminal.green.opacity(0.25)
+        case .live: return Terminal.liveRed.opacity(0.3)
+        case .normal: return Terminal.green.opacity(0.12)
         case .disabled: return .clear
         }
     }

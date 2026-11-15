@@ -78,13 +78,16 @@ struct PoppaElfView: View {
     }
 
     private var textControls: some View {
-        HStack(spacing: 10) {
+        // The input and the mic/send button share one height (controlHeight)
+        HStack(alignment: .bottom, spacing: 10) {
             TextField("", text: $draft, prompt: Text("Ask Poppa Elf...").foregroundStyle(Terminal.dimGreen), axis: .vertical)
                 .lineLimit(1...4)
                 .focused($inputFocused)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .padding(10)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(minHeight: Self.controlHeight)
                 .overlay(Rectangle().strokeBorder(Terminal.green.opacity(0.6)))
                 .tint(Terminal.green)
 
@@ -95,7 +98,7 @@ struct PoppaElfView: View {
                 } label: {
                     Image(systemName: "mic.fill")
                         .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
+                        .frame(width: Self.controlHeight - 18, height: Self.controlHeight - 18)
                 }
                 .buttonStyle(CommandButtonStyle(kind: .primary))
                 .fixedSize()
@@ -104,7 +107,7 @@ struct PoppaElfView: View {
                 Button(action: send) {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 18, weight: .bold))
-                        .frame(width: 44, height: 44)
+                        .frame(width: Self.controlHeight - 18, height: Self.controlHeight - 18)
                 }
                 .buttonStyle(CommandButtonStyle(kind: conversation.isReplying ? .disabled : .primary))
                 .disabled(conversation.isReplying)
@@ -114,6 +117,9 @@ struct PoppaElfView: View {
         }
         .padding(12)
     }
+
+    /// Height of the text input and the mic/send button. The button style adds 18pt of vertical padding.
+    private static let controlHeight: CGFloat = 52
 
     private var voiceControls: some View {
         VStack(spacing: 14) {

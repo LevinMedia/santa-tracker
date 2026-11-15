@@ -10,7 +10,6 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            Snowfall().ignoresSafeArea()
             if let model {
                 terminal(model)
             }
@@ -189,8 +188,10 @@ private struct AsciiTitle: View {
             .lineSpacing(0)
             .fixedSize()
             .phosphorGlow()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // minWidth 0 so the measured width is the space available, not the text's own width
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .padding(.horizontal, 28)
     }
 }
 
