@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Chat with Poppa Elf by typing, or tap the mic to talk out loud.
+/// Poppa Elf opens as an incoming call (the design from PR #107): accept to
+/// talk out loud, or chat by typing. Calls can be restarted from the chat.
 struct PoppaElfView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var conversation = PoppaElfConversation()
     @State private var draft = ""
+    @State private var showIncomingCall = true
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -13,11 +15,15 @@ struct PoppaElfView: View {
             VStack(spacing: 0) {
                 header
                 Rectangle().fill(Terminal.green.opacity(0.5)).frame(height: 1)
-                transcript
-                Rectangle().fill(Terminal.green.opacity(0.5)).frame(height: 1)
                 if conversation.isVoiceActive {
+                    callStage
+                    Rectangle().fill(Terminal.green.opacity(0.5)).frame(height: 1)
                     voiceControls
+                } else if showIncomingCall {
+                    incomingCall
                 } else {
+                    transcript
+                    Rectangle().fill(Terminal.green.opacity(0.5)).frame(height: 1)
                     textControls
                 }
             }
@@ -28,11 +34,9 @@ struct PoppaElfView: View {
         .onAppear {
             #if DEBUG
             if UserDefaults.standard.string(forKey: "PoppaVoiceTestPrompt") != nil {
-                conversation.startVoice()
-                return
+                acceptCall()
             }
             #endif
-            conversation.greetIfNeeded()
         }
         .onDisappear { conversation.stopVoice() }
         .sensoryFeedback(.impact(weight: .light), trigger: conversation.voiceStatus)
@@ -55,6 +59,95 @@ struct PoppaElfView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
     }
+
+    // MARK: - Incoming call
+
+    private var incomingCall: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Text("INCOMING CALL FROM:")
+                .font(Terminal.font(11))
+                .tracking(1.5)
+                .foregroundStyle(Terminal.green.opacity(0.8))
+            PoppaPortrait()
+                .ringing()
+            VStack(spacing: 12) {
+                Button(action: acceptCall) {
+                    Label("ACCEPT CALL", systemImage: "phone.fill")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(CommandButtonStyle(kind: .primary))
+
+                Button(action: startChat) {
+                    Label("CHAT WITH POPPA ELF", systemImage: "bubble.left.and.bubble.right")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(CommandButtonStyle())
+            }
+            .padding(.top, 6)
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity)
+        .sensoryFeedback(.impact(weight: .medium), trigger: showIncomingCall)
+    }
+
+    private func acceptCall() {
+        showIncomingCall = false
+        inputFocused = false
+        conversation.startVoice()
+    }
+
+    private func startChat() {
+        showIncomingCall = false
+        conversation.greetIfNeeded()
+    }
+
+    // MARK: - Call in progress
+
+    /// The portrait, pulsing while Poppa Elf talks, with a caption of the latest line
+    private var callStage: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            PoppaPortrait()
+                .talking(conversation.voiceStatus == .talking)
+            Text(statusLabel)
+                .font(Terminal.font(12))
+                .tracking(1.5)
+                .phaseAnimator([0.55, 1.0]) { view, opacity in view.opacity(opacity) } animation: { _ in .easeInOut(duration: 0.75) }
+            if let caption {
+                Text(caption)
+                    .font(Terminal.font(13))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(5)
+                    .truncationMode(.head)
+                    .foregroundStyle(caption.hasPrefix("YOU") ? Color.white.opacity(0.8) : Terminal.green)
+                    .phosphorGlow()
+                    .frame(maxWidth: 360)
+                    .animation(.easeOut(duration: 0.2), value: caption)
+            }
+            if let error = conversation.voiceError {
+                Text(error)
+                    .font(Terminal.font(13))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color(red: 1, green: 0.45, blue: 0.45))
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The newest thing said on the call
+    private var caption: String? {
+        guard let last = conversation.messages.last(where: { $0.role != .tool && !$0.text.isEmpty }) else { return nil }
+        return last.role == .user ? "YOU: \(last.text)" : last.text
+    }
+
+    // MARK: - Chat
 
     private var transcript: some View {
         ScrollViewReader { proxy in
@@ -92,17 +185,14 @@ struct PoppaElfView: View {
                 .tint(Terminal.green)
 
             if draft.trimmingCharacters(in: .whitespaces).isEmpty {
-                Button {
-                    inputFocused = false
-                    conversation.startVoice()
-                } label: {
-                    Image(systemName: "mic.fill")
+                Button(action: acceptCall) {
+                    Image(systemName: "phone.fill")
                         .font(.system(size: 18, weight: .semibold))
                         .frame(width: Self.controlHeight - 18, height: Self.controlHeight - 18)
                 }
                 .buttonStyle(CommandButtonStyle(kind: .primary))
                 .fixedSize()
-                .accessibilityLabel("Talk to Poppa Elf")
+                .accessibilityLabel("Call Poppa Elf")
             } else {
                 Button(action: send) {
                     Image(systemName: "arrow.up")
@@ -122,12 +212,7 @@ struct PoppaElfView: View {
     private static let controlHeight: CGFloat = 52
 
     private var voiceControls: some View {
-        VStack(spacing: 14) {
-            VoiceOrb(status: conversation.voiceStatus ?? .connecting)
-            Text(statusLabel)
-                .tracking(1.5)
-                .phosphorGlow()
-            HStack(spacing: 16) {
+        HStack(spacing: 16) {
                 if let seconds = conversation.voiceSecondsLeft {
                     Text(String(format: "%d:%02d left", seconds / 60, seconds % 60))
                         .font(Terminal.font(11))
@@ -141,9 +226,8 @@ struct PoppaElfView: View {
                 }
                 .buttonStyle(CommandButtonStyle(kind: .live))
                 .fixedSize()
-            }
         }
-        .padding(.vertical, 18)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
     }
 
@@ -184,28 +268,37 @@ private struct MessageRow: View {
     }
 }
 
-/// A pulsing ring that shows whose turn it is
-private struct VoiceOrb: View {
-    let status: VoiceSession.Status
-
+/// Poppa Elf's pixel portrait from PR #107
+private struct PoppaPortrait: View {
     var body: some View {
-        let color = status == .hearing ? Color.white : Terminal.green
-        let speed: Double = switch status {
-        case .talking: 0.45
-        case .hearing: 0.35
-        case .thinking, .connecting: 0.9
-        default: 1.6
+        Image("PoppaElf")
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+            .frame(width: 168, height: 168)
+            .clipped()
+            .accessibilityLabel("Poppa Elf")
+    }
+}
+
+private extension View {
+    /// Shakes like a ringing phone: a quick wobble, then a pause (PR #107's ring-tilt)
+    func ringing() -> some View {
+        keyframeAnimator(initialValue: 0.0, repeating: true) { view, angle in
+            view.rotationEffect(.degrees(angle))
+        } keyframes: { _ in
+            KeyframeTrack {
+                for angle in [-10.0, 10, -8, 8, -5, 5, 0] {
+                    CubicKeyframe(angle, duration: 0.108)
+                }
+                LinearKeyframe(0, duration: 1.044)
+            }
         }
-        ZStack {
-            Circle().stroke(color.opacity(0.25), lineWidth: 1).frame(width: 96, height: 96)
-            Circle()
-                .fill(color.opacity(status == .talking ? 0.9 : 0.5))
-                .frame(width: 54, height: 54)
-                .phaseAnimator([0.82, 1.12]) { view, scale in view.scaleEffect(scale) } animation: { _ in .easeInOut(duration: speed) }
-                .shadow(color: color.opacity(0.8), radius: 16)
-            Text(status == .talking ? "🧝" : status == .hearing ? "👂" : "🎙️")
-                .font(.system(size: 24))
-        }
-        .frame(height: 100)
+    }
+
+    /// Breathes in while Poppa Elf is talking (PR #107's speech-pulse)
+    func talking(_ isTalking: Bool) -> some View {
+        phaseAnimator([1.0, 0.94]) { view, scale in
+            view.scaleEffect(isTalking ? scale : 1)
+        } animation: { _ in .easeInOut(duration: 0.9) }
     }
 }
