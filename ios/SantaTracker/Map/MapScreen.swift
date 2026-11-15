@@ -31,9 +31,9 @@ struct MapScreen: View {
                     Text("SATELLITE LINK FAILED.")
                     Text("Check your connection and try again.")
                     HStack(spacing: 12) {
-                        Button { state = .loading; reloadToken += 1 } label: { CommandLabel(key: "R", label: "RETRY") }
+                        Button { state = .loading; reloadToken += 1 } label: { CommandLabel(label: "RETRY") }
                             .buttonStyle(CommandButtonStyle(kind: .primary))
-                        Button(action: onClose) { CommandLabel(key: "B", label: "BACK") }
+                        Button(action: onClose) { CommandLabel(label: "BACK") }
                             .buttonStyle(CommandButtonStyle())
                     }
                     .fixedSize()

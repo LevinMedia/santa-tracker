@@ -18,7 +18,7 @@ Set these in the scheme's Run > Arguments, or pass them to `xcrun simctl launch`
 |---|---|
 | `-ForceIntro YES` | Play the full boot intro even after the first launch |
 | `-ForceLive YES` | Treat the flight as live (same as `?forceLive=true` on the web) |
-| `-AutoCommand R` | Run a menu command as soon as the menu appears |
+| `-AutoCommand 5` | Run a menu command as soon as the menu appears |
 | `-AutoMapBack YES` | Click the map's back link 4 s after it loads |
 | `-PoppaVoiceTestPrompt "…"` | Open voice mode and ask this after the greeting |
 | `-VoiceNoAudioDevice YES` | Run voice calls without touching the audio hardware |

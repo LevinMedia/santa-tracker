@@ -9,7 +9,6 @@ struct TerminalLine: Identifiable, Equatable {
         case ascii
         case countdown
         case menu
-        case github(String)
     }
 
     let id = UUID()
@@ -23,6 +22,7 @@ enum TerminalDestination: Identifiable, Equatable {
     case poppaElf
     case donate(URL)
     case share
+    case about
 
     var id: String {
         switch self {
@@ -30,6 +30,7 @@ enum TerminalDestination: Identifiable, Equatable {
         case .poppaElf: return "poppa"
         case .donate: return "donate"
         case .share: return "share"
+        case .about: return "about"
         }
     }
 }
@@ -47,8 +48,6 @@ final class TerminalModel {
     /// Only the first menu of a launch types out its announcement; later ones appear at once
     private(set) var animatedMenuID: UUID?
     private(set) var isBusy = false
-    private(set) var showAboutBack = false
-    private(set) var isShutdown = false
     var destination: TerminalDestination?
     /// Bumped when content grows without adding a line, so the view keeps scrolled to the bottom
     private(set) var scrollTick = 0
@@ -161,18 +160,20 @@ final class TerminalModel {
 
     // MARK: - Menu
 
-    /// Menu options for the current flight phase, in the web's order
-    var menuOptions: [AppConfig.CommandOption] {
-        let complete = phase() == .complete
-        return config.commandOptions.filter { !($0.key == "5" && !complete) }
+    /// The app shows a single replay: the most recent completed flight.
+    /// Once this year's flight is over that's "5", before then it's last year's "R".
+    var replayKey: String {
+        phase() == .complete ? "5" : "R"
     }
 
-    /// The highlighted replay: this year's once it's over, otherwise last year's
-    var primaryReplayKey: String? {
-        switch phase() {
-        case .live: return nil
-        case .complete: return "5"
-        case .beforeFlight: return "R"
+    /// Menu options in the web's order, with only the one replay and no Quit
+    var menuOptions: [AppConfig.CommandOption] {
+        config.commandOptions.filter { option in
+            switch option.key {
+            case "5", "R": return option.key == replayKey
+            case "Q": return false
+            default: return true
+            }
         }
     }
 
@@ -187,6 +188,8 @@ final class TerminalModel {
     var isLive: Bool { phase() == .live }
     var asciiTitle: String { config.asciiTitle }
     var flight: AppConfig.Flight { config.flight }
+    var aboutText: String { config.aboutText }
+    var githubURL: URL? { URL(string: config.links.github) }
 
     func contentGrew() {
         scrollTick &+= 1
@@ -211,7 +214,6 @@ final class TerminalModel {
         isBusy = false
     }
 
-    /// Called by the view when the user comes back from the map, Safari or the share sheet
     /// Clears the scrollback back to the title and a fresh menu, rather than
     /// growing a continuous feed like the web does
     func returnToMenu() {
@@ -225,14 +227,6 @@ final class TerminalModel {
         let key = rawKey.uppercased()
         guard !isBusy else { return }
 
-        if isShutdown {
-            reboot()
-            return
-        }
-        if showAboutBack {
-            if key == "B" { closeAbout() }
-            return
-        }
         guard activeMenuID != nil else { return }
 
         switch key {
@@ -241,13 +235,13 @@ final class TerminalModel {
                    loading: "CONNECTING TO LIVE SANTA FEED", frames: 15, frameMs: 100,
                    ready: "LIVE FEED ESTABLISHED. LAUNCHING TRACKER...",
                    destination: .map(flight: config.flight.liveFlightFile, mode: "live"))
-        case "R":
+        case "R" where replayKey == "R":
             let year = config.flight.previousYear
             launch(command: "R", label: "\(year) TRACKER REPLAY",
                    loading: "LOADING \(year) TRACKER REPLAY", frames: 18, frameMs: 140,
                    ready: "REPLAY READY. LAUNCHING \(year) MISSION...",
                    destination: .map(flight: "\(year)_santa_tracker", mode: "replay"))
-        case "5" where phase() == .complete:
+        case "5" where replayKey == "5":
             let year = config.flight.currentYear
             launch(command: "5", label: "\(year) TRACKER REPLAY",
                    loading: "LOADING \(year) TRACKER REPLAY", frames: 18, frameMs: 140,
@@ -266,9 +260,7 @@ final class TerminalModel {
                 self.destination = .share
             }
         case "A":
-            showAbout()
-        case "Q":
-            shutdown()
+            destination = .about
         case "HELP":
             runCommand("HELP", label: "") { self.returnToMenu() }
         default:
@@ -285,7 +277,7 @@ final class TerminalModel {
     private func runCommand(_ key: String, label: String, then: @escaping () -> Void) {
         isBusy = true
         activeMenuID = nil
-        append(.text(label.isEmpty ? "> COMMAND [\(key)]" : "> COMMAND [\(key)] \(label)"))
+        append(.text("> \(label.isEmpty ? key : label)"))
         Task {
             try? await Task.sleep(for: .milliseconds(200))
             then()
@@ -296,7 +288,7 @@ final class TerminalModel {
     private func launch(command: String, label: String, loading: String, frames: Int, frameMs: Int, ready: String, destination: TerminalDestination) {
         isBusy = true
         activeMenuID = nil
-        append(.text("> COMMAND [\(command)] \(label)"))
+        append(.text("> \(label)"))
         Task {
             try? await Task.sleep(for: .milliseconds(200))
             let spinner = ["/", "-", "\\", "|"]
@@ -309,59 +301,6 @@ final class TerminalModel {
             try? await Task.sleep(for: .milliseconds(300))
             self.destination = destination
         }
-    }
-
-    private func showAbout() {
-        isBusy = true
-        activeMenuID = nil
-        append(.text("> COMMAND [A] ABOUT THIS PROJECT"))
-        Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            for line in config.aboutText.components(separatedBy: "\n") {
-                if line == "---" {
-                    append(.rule)
-                } else if line.contains("[GITHUB]") {
-                    append(.github(line.replacingOccurrences(of: "[GITHUB]", with: "")))
-                } else {
-                    append(.text(line.isEmpty ? " " : line))
-                }
-                try? await Task.sleep(for: .milliseconds(30))
-            }
-            try? await Task.sleep(for: .milliseconds(500))
-            showAboutBack = true
-            isBusy = false
-        }
-    }
-
-    private func closeAbout() {
-        showAboutBack = false
-        append(.text("> COMMAND [B] BACK"))
-        returnToMenu()
-    }
-
-    /// The web's QUIT purges history and asks for a refresh. Here it powers down
-    /// and the next tap reboots with the full intro.
-    private func shutdown() {
-        isBusy = true
-        activeMenuID = nil
-        append(.text("> COMMAND [Q] QUIT"))
-        Task {
-            for line in ["INITIATING SHUTDOWN SEQUENCE...", "CLOSING CONNECTIONS ...", "PURGING LOCAL STORAGE ..."] {
-                try? await Task.sleep(for: .milliseconds(400))
-                append(.text(line))
-            }
-            try? await Task.sleep(for: .milliseconds(400))
-            UserDefaults.standard.set(false, forKey: Self.hasBootedKey)
-            lines = [TerminalLine(kind: .text("SYSTEM HALTED. TAP ANYWHERE TO REBOOT."))]
-            isShutdown = true
-            isBusy = false
-        }
-    }
-
-    private func reboot() {
-        isShutdown = false
-        lines = []
-        bootTask = Task { await runBootSequence() }
     }
 
     // MARK: - Scrollback

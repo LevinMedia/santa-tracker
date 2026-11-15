@@ -99,15 +99,11 @@ struct CommandButtonStyle: ButtonStyle {
     }
 }
 
-/// Key and label laid out the way the web command menu does it
+/// A command button's label. The app drops the web's keyboard-shortcut letters.
 struct CommandLabel: View {
-    let key: String
     let label: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(key).bold().underline()
-            Text(label).lineLimit(1).minimumScaleFactor(0.6)
-        }
+        Text(label).lineLimit(1).minimumScaleFactor(0.6)
     }
 }

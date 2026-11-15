@@ -6,7 +6,6 @@ struct HomeView: View {
     @State private var model: TerminalModel?
     @State private var cursorOn = true
     @State private var askedForNotifications = false
-    @FocusState private var keyboardFocused: Bool
 
     var body: some View {
         ZStack {
@@ -29,7 +28,6 @@ struct HomeView: View {
                 self.model = model
                 model.start()
             }
-            keyboardFocused = true
         }
         .onChange(of: configStore.config) { _, config in
             model?.update(config: config)
@@ -56,13 +54,7 @@ struct HomeView: View {
                         Text(typing + (cursorOn ? "█" : " "))
                             .frame(minHeight: 22, alignment: .leading)
                     }
-                    if model.showAboutBack {
-                        Button { model.handle("B") } label: { CommandLabel(key: "B", label: "BACK") }
-                            .buttonStyle(CommandButtonStyle())
-                            .fixedSize()
-                            .padding(.top, 20)
-                    }
-                    if model.activeMenuID != nil || model.isShutdown {
+                    if model.activeMenuID != nil {
                         Text("READY. " + (cursorOn ? "█" : " "))
                             .padding(.top, 20)
                     }
@@ -91,18 +83,7 @@ struct HomeView: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            if model.isShutdown { model.handle("") } else { model.skipIntro() }
-        }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($keyboardFocused)
-        .onKeyPress(phases: .down) { press in
-            let key = press.characters.uppercased()
-            guard key.count == 1, key.first?.isLetter == true || key.first?.isNumber == true else { return .ignored }
-            model.handle(key)
-            return .handled
-        }
+        .onTapGesture { model.skipIntro() }
         .onChange(of: model.activeMenuID) { _, id in
             guard id != nil, !askedForNotifications else { return }
             askedForNotifications = true
@@ -118,6 +99,9 @@ struct HomeView: View {
         }
         .sheet(item: donateBinding(model), onDismiss: { model.returnToMenu() }) { url in
             SafariView(url: url).ignoresSafeArea()
+        }
+        .sheet(isPresented: aboutBinding(model)) {
+            AboutSheet(text: model.aboutText, githubURL: model.githubURL)
         }
         .sheet(isPresented: shareBinding(model), onDismiss: { model.returnToMenu() }) {
             ShareSheet(items: [AppEnvironment.shareURL])
@@ -148,13 +132,6 @@ struct HomeView: View {
                 isActive: line.id == model.activeMenuID,
                 animate: line.id == model.animatedMenuID
             )
-        case .github(let prefix):
-            HStack(spacing: 0) {
-                Text(prefix)
-                Link("GitHub", destination: URL(string: "https://github.com/LevinMedia/santa-tracker")!).underline()
-                Text(".")
-            }
-            .frame(minHeight: 22, alignment: .leading)
         }
     }
 
@@ -178,6 +155,13 @@ struct HomeView: View {
         Binding(
             get: { if case .donate(let url) = model.destination { return url } else { return nil } },
             set: { _ in }
+        )
+    }
+
+    private func aboutBinding(_ model: TerminalModel) -> Binding<Bool> {
+        Binding(
+            get: { model.destination == .about },
+            set: { if !$0, model.destination == .about { model.destination = nil } }
         )
     }
 
@@ -265,7 +249,6 @@ private struct MenuEntry: View {
                     if model.isLive {
                         Button { model.handle("L") } label: {
                             HStack(spacing: 12) {
-                                Text("L").bold().underline()
                                 Circle().fill(.white).frame(width: 7, height: 7)
                                 Text("LIVE NOW - TRACK SANTA")
                             }
@@ -275,7 +258,7 @@ private struct MenuEntry: View {
                     }
                     ForEach(Array(options.prefix(shownButtons)), id: \.key) { option in
                         Button { model.handle(option.key) } label: {
-                            CommandLabel(key: option.key, label: option.label)
+                            CommandLabel(label: option.label)
                         }
                         .buttonStyle(CommandButtonStyle(kind: kind(for: option)))
                         .transition(.opacity)
@@ -308,7 +291,6 @@ private struct MenuEntry: View {
 
     private func kind(for option: AppConfig.CommandOption) -> CommandButtonStyle.Kind {
         if !isActive { return .disabled }
-        if option.key == model.primaryReplayKey { return .primary }
         return .normal
     }
 }
