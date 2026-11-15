@@ -51,6 +51,10 @@ struct AboutSheet: View {
             lines.removeSubrange(0...min(titleIndex + 2, lines.count - 1))
         }
         while lines.first?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeFirst() }
+        // The copy is shared with the website; in the app, David created an app
+        if !lines.isEmpty {
+            lines[0] = lines[0].replacingOccurrences(of: "creator of this site", with: "creator of this app")
+        }
         return lines
     }
 
