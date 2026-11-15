@@ -86,6 +86,9 @@ struct HomeView: View {
             .onChange(of: model.scrollTick) {
                 proxy.scrollTo("bottom", anchor: .bottom)
             }
+            .onChange(of: model.activeMenuID) {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture {

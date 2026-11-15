@@ -212,10 +212,11 @@ final class TerminalModel {
     }
 
     /// Called by the view when the user comes back from the map, Safari or the share sheet
+    /// Clears the scrollback back to the title and a fresh menu, rather than
+    /// growing a continuous feed like the web does
     func returnToMenu() {
         destination = nil
-        append(.rule)
-        showMenu()
+        quickBoot()
     }
 
     // MARK: - Commands
@@ -273,7 +274,10 @@ final class TerminalModel {
         default:
             runCommand(key, label: "") {
                 self.append(.text("UNKNOWN COMMAND \"\(key)\""))
-                self.returnToMenu()
+                Task {
+                    try? await Task.sleep(for: .milliseconds(1200))
+                    self.returnToMenu()
+                }
             }
         }
     }
