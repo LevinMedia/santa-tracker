@@ -3,8 +3,24 @@ import { RunContext } from '@openai/agents'
 import { poppaElfTools } from '@/lib/poppa-elf-tools'
 import { POPPA_ELF_INSTRUCTIONS, POPPA_ELF_VOICE_INSTRUCTIONS } from '@/lib/poppa-elf/instructions'
 
-/** Longest a single voice session may run before the app signs off */
-export const MAX_VOICE_SESSION_SECONDS = 5 * 60
+/** Longest a single voice session may run before the app signs off and hangs up */
+export const MAX_VOICE_SESSION_SECONDS = 270
+
+/**
+ * When the server hangs the call up itself, measured from the session request.
+ * A backstop for clients that never hang up. It has to fit inside the session
+ * route's `maxDuration` (300 s), so the session cap above is kept under it.
+ */
+export const SERVER_HANGUP_AFTER_SECONDS = MAX_VOICE_SESSION_SECONDS + 15
+
+/** Ends a Realtime call from the server */
+export async function hangUpRealtimeCall(callId: string): Promise<number> {
+  const response = await fetch(`https://api.openai.com/v1/realtime/calls/${encodeURIComponent(callId)}/hangup`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+  })
+  return response.status
+}
 
 const REALTIME_MODEL = process.env.POPPA_ELF_REALTIME_MODEL || 'gpt-realtime-2.1'
 const REALTIME_VOICE = process.env.POPPA_ELF_REALTIME_VOICE || 'ballad'

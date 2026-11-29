@@ -48,13 +48,19 @@ final class TerminalModel {
     /// Only the first menu of a launch types out its announcement; later ones appear at once
     private(set) var animatedMenuID: UUID?
     private(set) var isBusy = false
+    /// Before, during or after the flight. Re-checked on a timer and on foreground,
+    /// so the menu changes when the flight starts or ends while the app is open.
+    private(set) var phase: FlightPhase
+    /// Bumped on each long-press replay, as a haptic trigger
+    private(set) var introReplayCount = 0
     var destination: TerminalDestination?
     /// Bumped when content grows without adding a line, so the view keeps scrolled to the bottom
     private(set) var scrollTick = 0
 
     private var config: AppConfig
-    private var phase: () -> FlightPhase
+    private let currentPhase: () -> FlightPhase
     private var bootTask: Task<Void, Never>?
+    private var phaseTask: Task<Void, Never>?
     #if DEBUG
     private var didAutoCommand = false
     #endif
@@ -63,17 +69,37 @@ final class TerminalModel {
 
     init(config: AppConfig, phase: @escaping () -> FlightPhase) {
         self.config = config
-        self.phase = phase
+        self.currentPhase = phase
+        self.phase = phase()
     }
 
     func update(config: AppConfig) {
         self.config = config
+        refreshPhase()
+    }
+
+    /// Re-reads the flight phase from the clock. When it changes, a menu that's on
+    /// screen and idle is rebuilt so the L button and announcement update.
+    func refreshPhase() {
+        let latest = currentPhase()
+        guard latest != phase else { return }
+        phase = latest
+        if destination == nil, bootTask == nil, activeMenuID != nil, !isBusy {
+            quickBoot()
+        }
     }
 
     // MARK: - Boot
 
     func start() {
         guard lines.isEmpty, bootTask == nil else { return }
+        // Same 10 s cadence as the web home page's live check
+        phaseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                self?.refreshPhase()
+            }
+        }
         let skipIntro = UserDefaults.standard.bool(forKey: Self.hasBootedKey)
         #if DEBUG
         let forceIntro = UserDefaults.standard.bool(forKey: "ForceIntro")
@@ -91,6 +117,20 @@ final class TerminalModel {
     private func quickBoot() {
         lines = [TerminalLine(kind: .ascii), TerminalLine(kind: .rule)]
         showMenu()
+    }
+
+    /// Plays the full boot intro again (long-press on the title). Doesn't change
+    /// `hasBooted`, so later launches still go straight to the menu. Ignored while a
+    /// command is running, since its task would keep writing into the new intro.
+    func replayIntro() {
+        guard destination == nil, !isBusy else { return }
+        introReplayCount &+= 1
+        bootTask?.cancel()
+        typingText = nil
+        lines = []
+        activeMenuID = nil
+        animatedMenuID = nil
+        bootTask = Task { await runBootSequence() }
     }
 
     /// Skips whatever part of the intro is still playing
@@ -163,7 +203,7 @@ final class TerminalModel {
     /// The app shows a single replay: the most recent completed flight.
     /// Once this year's flight is over that's "5", before then it's last year's "R".
     var replayKey: String {
-        phase() == .complete ? "5" : "R"
+        phase == .complete ? "5" : "R"
     }
 
     /// Menu options in the web's order, with only the one replay and no Quit
@@ -178,14 +218,14 @@ final class TerminalModel {
     }
 
     var announcement: String {
-        switch phase() {
+        switch phase {
         case .beforeFlight: return config.announcements.beforeFlight
         case .live: return config.announcements.live
         case .complete: return config.announcements.complete
         }
     }
 
-    var isLive: Bool { phase() == .live }
+    var isLive: Bool { phase == .live }
     var asciiTitle: String { config.asciiTitle }
     var flight: AppConfig.Flight { config.flight }
     var aboutText: String { config.aboutText }

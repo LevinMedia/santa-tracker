@@ -61,8 +61,15 @@ final class PoppaElfConversation {
                 for try await chunk in ChatClient.reply(to: history) {
                     append(chunk, to: id)
                 }
+                // Cancelling can also just end the stream rather than throw
+                if Task.isCancelled { removeIfEmpty(id) }
             } catch {
-                setText("Oh my snowflakes, my workshop radio crackled. Could you ask me that again?", for: id)
+                if Task.isCancelled || error is CancellationError {
+                    // Cancelled on purpose (a call started): keep any partial reply, drop an empty one
+                    removeIfEmpty(id)
+                } else {
+                    setText("Oh my snowflakes, my workshop radio crackled. Could you ask me that again?", for: id)
+                }
             }
             isReplying = false
             replyTask = nil
@@ -75,6 +82,10 @@ final class PoppaElfConversation {
         guard !isVoiceActive else { return }
         replyTask?.cancel()
         isReplying = false
+        // Drop the empty placeholder now, so the call isn't given a blank reply as context
+        if let last = messages.last, last.role == .assistant, last.text.isEmpty {
+            messages.removeLast()
+        }
         voiceError = nil
         voiceSecondsLeft = nil
 
@@ -144,6 +155,11 @@ final class PoppaElfConversation {
     private func append(_ chunk: String, to id: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].text += chunk
+    }
+
+    private func removeIfEmpty(_ id: String) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].text.isEmpty else { return }
+        messages.remove(at: index)
     }
 
     private func setText(_ text: String, for id: String) {

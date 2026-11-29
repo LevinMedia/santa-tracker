@@ -42,7 +42,13 @@ final class VoiceSession: NSObject {
     private var toolToken: String?
     private var capTask: Task<Void, Never>?
     private var idleTask: Task<Void, Never>?
+    /// The goodbye response is underway; the call ends when its audio finishes
     private var isSigningOff = false
+    /// A goodbye is due but Poppa Elf or the child is mid-turn; sent at the next quiet moment
+    private var pendingSignOff = false
+    /// The goodbye `response.create` was sent and we're waiting for its `response.created`
+    private var awaitingGoodbye = false
+    private var iceGraceTask: Task<Void, Never>?
     private var greeted = false
     private(set) var status: Status = .connecting
 
@@ -109,6 +115,7 @@ final class VoiceSession: NSObject {
     func stop() {
         capTask?.cancel()
         idleTask?.cancel()
+        iceGraceTask?.cancel()
         dataChannel?.close()
         peerConnection?.close()
         dataChannel = nil
@@ -189,7 +196,8 @@ final class VoiceSession: NSObject {
             var remaining = seconds
             while remaining > 0, !Task.isCancelled {
                 self?.onEvent(.secondsLeft(remaining))
-                if remaining == 25 { self?.signOff() }
+                // Early enough that the goodbye finishes before the server's own hang-up
+                if remaining == 35 { self?.signOff() }
                 try? await Task.sleep(for: .seconds(1))
                 remaining -= 1
             }
@@ -208,8 +216,15 @@ final class VoiceSession: NSObject {
 
     /// Poppa Elf says a short goodbye, then the call ends once he's done talking
     private func signOff() {
-        guard !isSigningOff, status != .ended else { return }
-        isSigningOff = true
+        guard !isSigningOff, !awaitingGoodbye, status != .ended else { return }
+        // A second response.create during an active one is rejected, so only
+        // ask for the goodbye when nobody is talking and no tool call is running
+        guard status == .listening else {
+            pendingSignOff = true
+            return
+        }
+        pendingSignOff = false
+        awaitingGoodbye = true
         send([
             "type": "response.create",
             "response": [
@@ -277,9 +292,20 @@ final class VoiceSession: NSObject {
             }
         case "response.done":
             responseDone(event["response"] as? [String: Any] ?? [:])
+        case "response.created":
+            if awaitingGoodbye {
+                awaitingGoodbye = false
+                isSigningOff = true
+            }
         case "error":
-            let message = (event["error"] as? [String: Any])?["message"] as? String ?? "unknown"
+            let error = event["error"] as? [String: Any]
+            let message = error?["message"] as? String ?? "unknown"
             print("[Voice] Realtime error:", message)
+            if awaitingGoodbye, error?["code"] as? String == "conversation_already_has_active_response" {
+                // Lost the race with another response; try again at the next quiet moment
+                awaitingGoodbye = false
+                pendingSignOff = true
+            }
         default:
             break
         }
@@ -343,6 +369,32 @@ final class VoiceSession: NSObject {
         guard self.status != status else { return }
         self.status = status
         onEvent(.status(status))
+        if status == .listening, pendingSignOff {
+            signOff()
+        }
+    }
+
+    /// `.disconnected` often recovers by itself (a Wi-Fi blip, switching to cellular),
+    /// so only give up if it hasn't come back after a few seconds. `.failed` is final.
+    private func iceStateChanged(_ state: RTCIceConnectionState) {
+        guard status != .ended else { return }
+        switch state {
+        case .failed:
+            iceGraceTask?.cancel()
+            fail("Lost the connection to the North Pole. Try again in a moment.")
+        case .disconnected:
+            guard iceGraceTask == nil else { return }
+            iceGraceTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled, let self, self.status != .ended else { return }
+                self.fail("Lost the connection to the North Pole. Try again in a moment.")
+            }
+        case .connected, .completed:
+            iceGraceTask?.cancel()
+            iceGraceTask = nil
+        default:
+            break
+        }
     }
 
     private func fail(_ message: String) {
@@ -382,12 +434,7 @@ extension VoiceSession: RTCDataChannelDelegate {
 
 extension VoiceSession: RTCPeerConnectionDelegate {
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
-        if newState == .failed || newState == .disconnected {
-            Task { @MainActor in
-                guard self.status != .ended else { return }
-                self.fail("Lost the connection to the North Pole. Try again in a moment.")
-            }
-        }
+        Task { @MainActor in self.iceStateChanged(newState) }
     }
 
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange stateChanged: RTCSignalingState) {}

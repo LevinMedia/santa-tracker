@@ -3,6 +3,7 @@ import SwiftUI
 /// The terminal home screen: boot intro, then the command menu.
 struct HomeView: View {
     @Environment(AppConfigStore.self) private var configStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: TerminalModel?
     @State private var cursorOn = true
     @State private var askedForNotifications = false
@@ -30,6 +31,9 @@ struct HomeView: View {
         }
         .onChange(of: configStore.config) { _, config in
             model?.update(config: config)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model?.refreshPhase() }
         }
         .task {
             while !Task.isCancelled {
@@ -123,8 +127,12 @@ struct HomeView: View {
         case .ascii:
             AsciiTitle(text: model.asciiTitle)
                 .padding(.vertical, 12)
+                .contentShape(Rectangle())
+                .onLongPressGesture { model.replayIntro() }
+                .sensoryFeedback(.impact(weight: .medium), trigger: model.introReplayCount)
+                .accessibilityAction(named: "Replay intro") { model.replayIntro() }
         case .countdown:
-            CountdownLine(isLive: model.isLive, isComplete: !model.isLive && model.flight.endDate < .now)
+            CountdownLine(isLive: model.isLive, isComplete: model.phase == .complete)
         case .menu:
             MenuEntry(
                 model: model,

@@ -2,8 +2,9 @@ import UIKit
 
 /// Where the app finds the Santa Tracker site and API, plus a stable device id.
 enum AppEnvironment {
-    /// Set per build configuration through the SANTA_API_BASE_URL build setting.
-    /// Debug points at a local `npm run dev`, Release at production.
+    /// The SANTA_API_BASE_URL build setting, which is production for both Debug and
+    /// Release. Server routes that haven't been deployed yet (app-config, voice) need a
+    /// local `npm run dev` and the `-SantaAPIBaseURL` launch argument instead.
     static let baseURL: URL = {
         if let override = UserDefaults.standard.string(forKey: "SantaAPIBaseURL"), let url = URL(string: override) {
             return url

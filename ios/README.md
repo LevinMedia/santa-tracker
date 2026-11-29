@@ -6,7 +6,7 @@ A SwiftUI app with the terminal intro, menu, and Poppa Elf (text and Realtime vo
 
 1. Open `SantaTracker.xcodeproj` in Xcode 26+. The WebRTC Swift package (`stasel/WebRTC`, pinned to 157.0.0) resolves on first open.
 2. Pick your team under Signing & Capabilities (bundle id `com.levinmedia.santatracker`).
-3. Debug and Release both talk to production, `https://santatracker.levinmedia.com` (the `SANTA_API_BASE_URL` build setting). To test unreleased server changes, run `npm run dev` and launch with `-SantaAPIBaseURL http://localhost:3000` (simulator) or your Mac's `.local` hostname (device).
+3. Debug and Release both talk to production, `https://santatracker.levinmedia.com` (the `SANTA_API_BASE_URL` build setting). To test unreleased server changes, run `npm run dev` and launch with `-SantaAPIBaseURL http://localhost:3000` (simulator) or your Mac's `.local` hostname (device). Until this branch is deployed, production has no `/api/app-config` (the app falls back to its bundled copy) and no `/api/poppa-elf/realtime-session` or `/api/poppa-elf/tool`, so voice calls only work against a local server.
 
 Voice needs a real iPhone. In the simulator, starting voice-processing audio can abort inside Apple's audio server; use `-VoiceNoAudioDevice YES` (below) there.
 
