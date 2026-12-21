@@ -2,9 +2,7 @@ import { track } from '@vercel/analytics'
 
 const COMMAND_EVENT_NAMES: Record<string, string> = {
   L: 'command_menu_click_live_now',
-  R: 'command_menu_click_watch_previous_replay',
   P: 'command_menu_click_poppa_elf',
-  D: 'command_menu_click_donate',
   S: 'command_menu_click_share',
   A: 'command_menu_click_about',
   '5': 'command_menu_click_watch_current_replay',
@@ -30,4 +28,12 @@ export const trackPageView = (path: string, params?: Record<string, string>) => 
     path: fullPath,
     ...params 
   })
+}
+
+/** Poppa Elf voice calls: accepted, ended (with length), or failed (with why) */
+export const trackPoppaElfCall = (
+  event: 'accepted' | 'ended' | 'failed',
+  properties: Record<string, string | number | boolean> = {}
+) => {
+  track(`poppa_elf_call_${event}`, properties)
 }

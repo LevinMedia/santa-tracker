@@ -7,14 +7,15 @@
 
 import { LIVE_FLIGHT_FILE } from '@/lib/flight-window'
 
+// No longer in the menu; still sent in /api/app-config because shipped iOS builds expect links.donate
 export const DONATE_URL = 'https://give.michaeljfox.org/give/f6860349/#!/donation/checkout'
 export const GITHUB_URL = 'https://github.com/LevinMedia/santa-tracker'
 
-export const ANNOUNCEMENT_TEXT = "2025 Santa Tracker will activate as soon as elevated levels of magic are detected at or around the North Pole on December 25th, 2025. Check back then! Until then, catch the 2024 replay below, or chat with Poppa Elf, the wise old elf who helps answer questions about Santa's journey.\n\nLast but certainly not least, as you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure."
+export const ANNOUNCEMENT_TEXT = "2025 Santa Tracker will activate as soon as elevated levels of magic are detected at or around the North Pole on December 25th, 2025. Check back then! Until then, catch the 2024 replay below, or chat with Poppa Elf, the wise old elf who helps answer questions about Santa's journey."
 
-export const ANNOUNCEMENT_TEXT_LIVE = "As you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure."
+export const ANNOUNCEMENT_TEXT_LIVE = "Santa is in the air! Follow his journey live below, or chat with Poppa Elf, the wise old elf who helps answer questions about Santa's journey."
 
-export const ANNOUNCEMENT_TEXT_COMPLETE = "Thanks for visiting the Live Santa Tracker Mega 7000 HD. Santa's journey is complete for this year, but you can catch the replay below. We'll see you next December! As you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure."
+export const ANNOUNCEMENT_TEXT_COMPLETE = "Thanks for visiting the Live Santa Tracker Mega 7000 HD. Santa's journey is complete for this year, but you can catch the replay below. We'll see you next December!"
 
 export const ASCII_TITLE = `
   LIVE
@@ -88,20 +89,20 @@ export const MENU_ITEMS: MenuItem[] = [
 ]
 
 export const COMMAND_OPTIONS: CommandOption[] = [
+  { key: 'P', label: 'ASK POPPA ELF (FAQ)', href: '#', delay: 5150 },
   {
     key: '5',
     label: `Watch ${currentFlightYear} Santa tracker replay`,
     href: `/map?flight=${currentFlightYear}_santa_tracker&mode=replay`,
     delay: 5200,
   },
+  // The menu shows one replay: '5' once this year's flight is over, otherwise last year's 'R'
   {
     key: 'R',
     label: `Watch ${previousFlightYear} Santa tracker replay`,
     href: `/map?flight=${previousFlightYear}_santa_tracker&mode=replay`,
     delay: 5250,
   },
-  { key: 'P', label: 'ASK POPPA ELF (FAQ)', href: '#', delay: 5300 },
-  { key: 'D', label: "Donate for Parkinson's research", href: DONATE_URL, delay: 5350, external: true },
   { key: 'S', label: 'SHARE SANTA TRACKER', href: '/share', delay: 5400 },
   { key: 'A', label: 'ABOUT THIS PROJECT', href: '/about', delay: 5450 },
 ]

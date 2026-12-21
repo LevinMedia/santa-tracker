@@ -11,14 +11,13 @@ import {
   ASCII_TITLE,
   BOOT_SEQUENCE,
   COMMAND_OPTIONS,
-  DONATE_URL,
   MENU_ITEMS,
   currentFlightYear,
   previousFlightYear,
 } from '@/lib/app-content'
 import Snowfall from '@/components/Snowfall'
 import PoppaElfChat from '@/components/PoppaElfChat'
-import AboutOverlay from '@/components/AboutOverlay'
+import AboutDrawer from '@/components/AboutDrawer'
 
 type Phase = 'before' | 'live' | 'complete'
 
@@ -80,7 +79,6 @@ function MenuEntry({
   const announcement = announcementFor(phase)
   const options = menuOptionsFor(phase)
   const isLive = phase === 'live'
-  const primaryReplayKey = isLive ? null : replayKeyFor(phase)
 
   const [typedCount, setTypedCount] = useState(animate ? 0 : announcement.length)
   const [visibleButtons, setVisibleButtons] = useState(animate ? 0 : options.length)
@@ -145,7 +143,8 @@ function MenuEntry({
               </div>
             )}
             {options.slice(0, shownButtons).map(option => {
-              const isPrimaryReplay = option.key === primaryReplayKey && isActive
+              // Poppa Elf is the headline option, in solid bright green
+              const isHighlighted = option.key === 'P' && isActive
               return (
                 <div key={option.key} className="min-h-[1.5em]">
                   <button
@@ -157,7 +156,7 @@ function MenuEntry({
                     className={`${BUTTON_BASE} ${
                       !isActive
                         ? 'bg-black text-[#33ff33] border border-dashed border-[#33ff33]/50 opacity-50 cursor-not-allowed'
-                        : isPrimaryReplay
+                        : isHighlighted
                           ? 'bg-[#33ff33] text-black border border-[#33ff33] hover:bg-[#29d829] hover:border-[#29d829] shadow-[0_0_20px_rgba(51,255,51,0.5)] cursor-pointer'
                           : 'bg-black text-[#33ff33] border border-[#33ff33] hover:bg-[#33ff33] hover:text-black shadow-[0_0_12px_rgba(51,255,51,0.25)] cursor-pointer'
                     }`}
@@ -482,17 +481,6 @@ function HomeContent() {
         return
       }
 
-      if (key === 'D') {
-        // Open before any await so the browser treats it as part of the click
-        window.open(DONATE_URL, '_blank', 'noopener,noreferrer')
-        beginCommand("DONATE FOR PARKINSON'S RESEARCH")
-        await sleep(200)
-        append('text', 'OPENING DONATION PAGE IN A NEW TAB...', true)
-        await sleep(1500)
-        resetToMenu()
-        return
-      }
-
       if (key === 'S') {
         beginCommand('SHARE SANTA TRACKER')
         const shareLink = `${window.location.origin}/`
@@ -714,7 +702,7 @@ function HomeContent() {
         <div className="h-20" />
       </div>
 
-      <AboutOverlay isOpen={isAboutOpen} onClose={closeAbout} />
+      <AboutDrawer open={isAboutOpen} onClose={closeAbout} />
       <PoppaElfChat isOpen={isPoppaElfOpen} onClose={closePoppaElf} />
     </div>
   )
