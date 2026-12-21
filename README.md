@@ -31,7 +31,7 @@ The CSV files in `public/` contain... well, you'll see.
 
 ### Poppa Elf Integration
 
-There's also a certain chatty elder elf lurking in the codebase. Ask the Poppa Elf about Santa's 2024 flight and he'll happily whisper what he can—just don't expect him to reveal all his secrets at once.
+There's also a certain chatty elder elf lurking in the codebase. Ask the Poppa Elf about Santa's 2025 flight and he'll happily whisper what he can—just don't expect him to reveal all his secrets at once.
 
 ## Contributing
 

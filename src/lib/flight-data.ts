@@ -1,5 +1,12 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { previousFlightYear } from '@/lib/app-content'
+
+/**
+ * The completed flight Poppa Elf answers questions about: last year's, so he
+ * never spoils this year's route before (or while) Santa flies it.
+ */
+export const RECORDED_FLIGHT_YEAR = previousFlightYear
 
 /**
  * Flight stop data structure matching the CSV format
@@ -48,7 +55,7 @@ function parseCSVLine(line: string): string[] {
 }
 
 /**
- * Parse the 2025 Santa Tracker CSV file
+ * Parse a Santa Tracker CSV file
  * CSV columns: 0-stop_number, 1-city, 2-country, 3-state_province, 4-lat, 5-lng, 6-timezone,
  *              7-utc_offset, 8-utc_offset_rounded, 9-utc_time, 10-local_time, 11-population
  *              12-temperature_c, 13-weather_condition, 14-wind_speed_mps, 15-wind_direction_deg, 16-wind_gust_mps
@@ -110,7 +117,7 @@ export function loadFlightData(): FlightStop[] {
     return cachedStops
   }
   
-  const csvPath = join(process.cwd(), 'public', '2025_santa_tracker.csv')
+  const csvPath = join(process.cwd(), 'public', `${RECORDED_FLIGHT_YEAR}_santa_tracker.csv`)
   const csvContent = readFileSync(csvPath, 'utf-8')
   cachedStops = parseFlightData(csvContent)
   

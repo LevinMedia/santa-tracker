@@ -1,10 +1,10 @@
 import { tool } from '@openai/agents'
-import { loadFlightData, searchStopsByLocation, haversineDistanceKm, FlightStop } from '@/lib/flight-data'
+import { loadFlightData, searchStopsByLocation, haversineDistanceKm, FlightStop, RECORDED_FLIGHT_YEAR } from '@/lib/flight-data'
 
 /**
  * Tool: Calculate statistics
  * 
- * Calculates various statistics about Santa's 2024 flight, such as:
+ * Calculates various statistics about Santa's recorded (last year's) flight, such as:
  * - Total number of stops
  * - Average speed
  * - Total distance traveled
@@ -19,7 +19,7 @@ import { loadFlightData, searchStopsByLocation, haversineDistanceKm, FlightStop 
  */
 export const calculateStatisticsTool = tool({
   name: 'calculate_statistics',
-  description: `Calculate statistics about Santa's 2024 flight. Use this when the user asks about total stops, average speed, distance traveled, or statistics filtered by location (e.g., "How many stops did Santa make?", "How many stops in California?", "What was Santa's average speed through California?"). You can filter by city, country, or state/province.`,
+  description: `Calculate statistics about Santa's ${RECORDED_FLIGHT_YEAR} flight. Use this when the user asks about total stops, average speed, distance traveled, or statistics filtered by location (e.g., "How many stops did Santa make?", "How many stops in California?", "What was Santa's average speed through California?"). You can filter by city, country, or state/province.`,
   parameters: {
     type: 'object' as const,
     properties: {
@@ -93,7 +93,7 @@ export const calculateStatisticsTool = tool({
         ? ` in ${locationParts.join(', ')}`
         : ''
       
-      return `No stops found${locationStr} in Santa's 2024 flight records.`
+      return `No stops found${locationStr} in Santa's ${RECORDED_FLIGHT_YEAR} flight records.`
     }
 
     const results: string[] = []

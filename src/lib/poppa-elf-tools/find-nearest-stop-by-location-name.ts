@@ -1,5 +1,5 @@
 import { tool } from '@openai/agents'
-import { loadFlightData, haversineDistanceKm, FlightStop } from '@/lib/flight-data'
+import { loadFlightData, haversineDistanceKm, FlightStop, RECORDED_FLIGHT_YEAR } from '@/lib/flight-data'
 import { searchStopsByLocation } from '@/lib/flight-data'
 
 // Rate limiting: Photon geocoding service - ensure at least 1 second between requests
@@ -105,7 +105,7 @@ async function geocodeLocation(locationName: string): Promise<Array<{
  */
 export const findNearestStopByLocationNameTool = tool({
   name: 'find_nearest_stop_by_location_name',
-  description: `Find the nearest stop from Santa's 2024 flight to a location name. This tool automatically: 1) First searches for exact matches in Santa's stop list, 2) If not found, geocodes the location name, 3) Finds the nearest stop to those coordinates. Use this when the user asks "When was Santa in [location]?" or "Did Santa stop in [location]?" - especially for locations that might not be in the exact stop list (e.g., "Teahupoo", "Mount Everest", specific landmarks). This is the PRIMARY tool to use for location queries that don't return exact matches.`,
+  description: `Find the nearest stop from Santa's ${RECORDED_FLIGHT_YEAR} flight to a location name. This tool automatically: 1) First searches for exact matches in Santa's stop list, 2) If not found, geocodes the location name, 3) Finds the nearest stop to those coordinates. Use this when the user asks "When was Santa in [location]?" or "Did Santa stop in [location]?" - especially for locations that might not be in the exact stop list (e.g., "Teahupoo", "Mount Everest", specific landmarks). This is the PRIMARY tool to use for location queries that don't return exact matches.`,
   parameters: {
     type: 'object' as const,
     properties: {

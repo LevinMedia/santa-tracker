@@ -1,15 +1,15 @@
 import { tool } from '@openai/agents'
-import { getStopByNumber } from '@/lib/flight-data'
+import { getStopByNumber, RECORDED_FLIGHT_YEAR } from '@/lib/flight-data'
 
 /**
  * Tool: Get stop by number
  * 
- * Retrieves detailed information about a specific stop from Santa's 2024 flight
+ * Retrieves detailed information about a specific stop from Santa's recorded (last year's) flight
  * by stop number. Use this when the user asks about a specific stop number.
  */
 export const getStopByNumberTool = tool({
   name: 'get_stop_by_number',
-  description: `Get detailed information about a specific stop from Santa's 2024 flight by stop number. Use this when the user asks about a specific stop number (e.g., "What was stop number 1000?" or "Tell me about stop 500").`,
+  description: `Get detailed information about a specific stop from Santa's ${RECORDED_FLIGHT_YEAR} flight by stop number. Use this when the user asks about a specific stop number (e.g., "What was stop number 1000?" or "Tell me about stop 500").`,
   parameters: {
     type: 'object' as const,
     properties: {
@@ -28,7 +28,7 @@ export const getStopByNumberTool = tool({
     const stop = getStopByNumber(stop_number)
     
     if (!stop) {
-      return `Stop number ${stop_number} was not found in Santa's 2024 flight records.`
+      return `Stop number ${stop_number} was not found in Santa's ${RECORDED_FLIGHT_YEAR} flight records.`
     }
     
     // Format the stop data in a readable way

@@ -1,10 +1,10 @@
 import { tool } from '@openai/agents'
-import { searchStopsByRegion, REGION_BOUNDS, FlightStop } from '@/lib/flight-data'
+import { searchStopsByRegion, REGION_BOUNDS, FlightStop, RECORDED_FLIGHT_YEAR } from '@/lib/flight-data'
 
 /**
  * Tool: Search stops by geographic region
  * 
- * Finds stops in Santa's 2024 flight within a specific geographic region.
+ * Finds stops in Santa's recorded (last year's) flight within a specific geographic region.
  * Supports common regions like "west coast", "east coast", "midwest", "Pacific Northwest",
  * "New England", continents, countries, etc.
  * 
@@ -16,7 +16,7 @@ import { searchStopsByRegion, REGION_BOUNDS, FlightStop } from '@/lib/flight-dat
  */
 export const searchStopsByRegionTool = tool({
   name: 'search_stops_by_region',
-  description: `Search for stops in Santa's 2024 flight by geographic region. Supports regions like "west coast", "east coast", "midwest", "Pacific Northwest", "New England", continents (e.g., "Europe", "Asia", "North America"), countries (e.g., "United States", "Canada", "Japan"), and other common geographic regions. Use this when the user asks about stops in a broad geographic area (e.g., "Where was Santa on the west coast?", "What stops were in Europe?", "How many stops in the Pacific Northwest?").`,
+  description: `Search for stops in Santa's ${RECORDED_FLIGHT_YEAR} flight by geographic region. Supports regions like "west coast", "east coast", "midwest", "Pacific Northwest", "New England", continents (e.g., "Europe", "Asia", "North America"), countries (e.g., "United States", "Canada", "Japan"), and other common geographic regions. Use this when the user asks about stops in a broad geographic area (e.g., "Where was Santa on the west coast?", "What stops were in Europe?", "How many stops in the Pacific Northwest?").`,
   parameters: {
     type: 'object' as const,
     properties: {
@@ -57,7 +57,7 @@ export const searchStopsByRegionTool = tool({
         const stops = searchStopsByRegion(matchedBounds)
         
         if (stops.length === 0) {
-          return `No stops found in the ${matchingRegion} region during Santa's 2024 flight.`
+          return `No stops found in the ${matchingRegion} region during Santa's ${RECORDED_FLIGHT_YEAR} flight.`
         }
         
         return formatStopsResponse(stops, matchingRegion)
@@ -79,7 +79,7 @@ export const searchStopsByRegionTool = tool({
     console.log(`[search_stops_by_region] Found ${stops.length} stops in region`)
     
     if (stops.length === 0) {
-      return `No stops found in the ${region} region during Santa's 2024 flight.`
+      return `No stops found in the ${region} region during Santa's ${RECORDED_FLIGHT_YEAR} flight.`
     }
     
     return formatStopsResponse(stops, region)
@@ -104,7 +104,7 @@ function formatStopsResponse(stops: FlightStop[], region: string): string {
     const countryList = Array.from(countries).sort()
     const countryCount = countryList.length
     
-    let response = `Oh my snowflakes! Santa visited ${countryList.length} countr${countryCount === 1 ? 'y' : 'ies'} in the ${region} region during his 2024 flight, for a total of ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'}!\n\n`
+    let response = `Oh my snowflakes! Santa visited ${countryList.length} countr${countryCount === 1 ? 'y' : 'ies'} in the ${region} region during his ${RECORDED_FLIGHT_YEAR} flight, for a total of ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'}!\n\n`
     
     // Show a sample of countries (limit to first 10 for readability)
     const displayCountries = countryList.slice(0, 10)

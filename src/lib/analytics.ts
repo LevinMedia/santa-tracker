@@ -2,6 +2,7 @@ import { track } from '@vercel/analytics'
 
 const COMMAND_EVENT_NAMES: Record<string, string> = {
   L: 'command_menu_click_live_now',
+  R: 'command_menu_click_watch_previous_replay', // last year's replay, shown before and during this year's flight
   P: 'command_menu_click_poppa_elf',
   S: 'command_menu_click_share',
   A: 'command_menu_click_about',
