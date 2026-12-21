@@ -72,15 +72,8 @@ export function isInAppBrowser(): boolean {
   )
 }
 
-/** The mic permission if the browser will tell us without prompting; null when it won't */
-export async function microphonePermission(): Promise<PermissionState | null> {
-  try {
-    const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName })
-    return status?.state ?? null
-  } catch {
-    return null
-  }
-}
+/** Set before reloading to re-ask for the mic, so the page reopens Poppa Elf afterwards */
+export const REOPEN_POPPA_ELF_KEY = 'poppa-elf-reopen'
 
 /** A random id kept in this browser, used for per-device rate limits and OpenAI's safety identifier */
 function deviceId(): string | null {

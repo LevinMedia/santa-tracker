@@ -14,6 +14,7 @@ import {
   type VoiceEvent,
   type VoiceFailure,
   type VoiceStatus,
+  REOPEN_POPPA_ELF_KEY,
 } from '@/lib/poppa-elf/voice-session'
 
 interface Message {
@@ -97,6 +98,14 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   // Load messages from sessionStorage when chat opens, or start intro sequence
   useEffect(() => {
     if (isOpen && typeof window !== 'undefined' && !hasInitialized) {
+      // Reloaded to re-ask for the mic: ring again so Accept Call brings up the browser's prompt
+      let retryingCall = false
+      try {
+        retryingCall = sessionStorage.getItem(REOPEN_POPPA_ELF_KEY) !== null
+        sessionStorage.removeItem(REOPEN_POPPA_ELF_KEY)
+      } catch {
+        // Storage blocked; open as usual
+      }
       const savedMessages = sessionStorage.getItem('poppa-elf-messages')
       if (savedMessages) {
         try {
@@ -108,6 +117,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
               timestamp: new Date(msg.timestamp)
             })))
             setHasInitialized(true)
+            if (retryingCall) setShowIncomingCall(true)
             return
           }
         } catch {
@@ -383,6 +393,8 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
     stopSounds()
     playSound('startChat')
     setShowIncomingCall(false)
+    // Already chatting (ringing again after a mic retry): go straight back to the conversation
+    if (messages.length > 0) return
     setShowIntro(true)
     setIntroStep('connecting')
   }

@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import PoppaElfAvatar from '@/components/PoppaElfAvatar'
-import { isInAppBrowser, microphonePermission, type VoiceFailure, type VoiceStatus } from '@/lib/poppa-elf/voice-session'
+import {
+  REOPEN_POPPA_ELF_KEY,
+  isInAppBrowser,
+  type VoiceFailure,
+  type VoiceStatus,
+} from '@/lib/poppa-elf/voice-session'
 
 // Poppa Elf's voice call UI, following the iOS app and PR #107's design:
 // an incoming-call screen, then a call stage where his pixel portrait talks.
@@ -40,12 +45,8 @@ export function IncomingCall({
   onAccept: () => void
   onChat: () => void
 }) {
-  const [micState, setMicState] = useState<PermissionState | null>(null)
+  const micState = useMicPermission()
   const [inApp] = useState(isInAppBrowser)
-
-  useEffect(() => {
-    microphonePermission().then(setMicState)
-  }, [])
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-4 px-6 py-8">
@@ -140,13 +141,14 @@ export function CallError({
   message: string
   onRetry: () => void
 }) {
+  const micState = useMicPermission()
+  const micFixed = reason === 'mic-denied' && micState === 'granted'
+
   return (
     <div className="self-stretch border border-[#ff6b6b]/50 p-3 text-sm text-[#ff8a8a] space-y-2">
-      <p>{message}</p>
+      {!micFixed && <p>{message}</p>}
       {reason === 'mic-denied' && (
-        <div className="text-xs text-[#66ff66]/80">
-          <MicHelp />
-        </div>
+        <div className="text-xs text-[#66ff66]/80">{micFixed ? <MicReady /> : <MicHelp />}</div>
       )}
       {reason !== 'unsupported' && (
         <button
@@ -161,28 +163,156 @@ export function CallError({
   )
 }
 
+type MicFix = {
+  steps: string
+  /** One tap that gets them most of the way: reopen the prompt, or copy the browser's settings page for this site */
+  action: 'reload' | 'copy-settings' | null
+  settingsUrl?: string
+}
+
 /** How to turn the mic back on after saying no, for the browser they're in */
-function micSteps(): string {
+function micFix(): MicFix {
   const ua = navigator.userAgent
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const site = encodeURIComponent(window.location.origin)
+  // Safari and every iOS browser forget a "Don't Allow" when the page reloads, so reloading asks again
   if (isIOS && /CriOS|FxiOS|EdgiOS/i.test(ua)) {
-    return 'Open the Settings app, find this browser, and turn on Microphone. Then come back and try again.'
+    return {
+      steps: "If it still doesn't ask, open the Settings app, find this browser, and turn on Microphone.",
+      action: 'reload',
+    }
   }
   if (isIOS) {
-    return 'Tap the "aA" button in the address bar, choose Website Settings, and set Microphone to Allow. Then try again.'
+    return {
+      steps: 'If it still doesn\'t ask, tap "aA" in the address bar, choose Website Settings, and set Microphone to Allow.',
+      action: 'reload',
+    }
   }
   if (/Android/i.test(ua)) {
-    return 'Tap the icon to the left of the web address, choose Permissions, and turn on Microphone. Then try again.'
+    return {
+      steps: 'Tap the icon to the left of the web address, choose Permissions, and turn on Microphone. Then try again.',
+      action: null,
+    }
   }
-  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) {
-    return 'Open Safari > Settings for This Website and set Microphone to Allow. Then try again.'
+  // Desktop Chrome-family browsers remember the block, but have a settings page just for this site
+  if (/Edg\//.test(ua)) {
+    return {
+      steps: 'Paste it into the address bar, set Microphone to Allow, then come back here.',
+      action: 'copy-settings',
+      settingsUrl: `edge://settings/content/siteDetails?site=${site}`,
+    }
   }
-  return 'Click the icon next to the web address, allow the microphone, then try again.'
+  if (/Chrome|Chromium/i.test(ua)) {
+    return {
+      steps: 'Paste it into the address bar, set Microphone to Allow, then come back here.',
+      action: 'copy-settings',
+      settingsUrl: `chrome://settings/content/siteDetails?site=${site}`,
+    }
+  }
+  if (/Safari/i.test(ua)) {
+    return {
+      steps: "If it still doesn't ask, open Safari > Settings for This Website and set Microphone to Allow.",
+      action: 'reload',
+    }
+  }
+  if (/Firefox/i.test(ua)) {
+    return {
+      steps: "If it still doesn't ask, click the microphone icon next to the web address and remove the block.",
+      action: 'reload',
+    }
+  }
+  return { steps: 'Click the icon next to the web address, allow the microphone, then try again.', action: null }
 }
+
+/** The mic permission, kept current if they change it in settings while the page is open */
+function useMicPermission(): PermissionState | null {
+  const [state, setState] = useState<PermissionState | null>(null)
+
+  useEffect(() => {
+    let status: PermissionStatus | undefined
+    let cancelled = false
+    const update = () => status && setState(status.state)
+    // Some browsers (older Safari, Firefox) can't report the mic; we just show the general help then
+    navigator.permissions
+      ?.query({ name: 'microphone' as PermissionName })
+      .then((result) => {
+        if (cancelled) return
+        status = result
+        setState(result.state)
+        status.addEventListener('change', update)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      status?.removeEventListener('change', update)
+    }
+  }, [])
+
+  return state
+}
+
+const FIX_BUTTON =
+  'border border-[#33ff33]/60 px-3 py-1 text-[#33ff33] hover:bg-[#33ff33] hover:text-black cursor-pointer'
 
 // These only render in the open drawer, never on the server, so reading navigator here is safe
 function MicHelp() {
-  return <p>To talk with Poppa Elf, the microphone needs to be on. {micSteps()}</p>
+  const [fix] = useState(micFix)
+  const [copied, setCopied] = useState(false)
+
+  const reload = () => {
+    // Bring them straight back to Poppa Elf after the reload
+    try {
+      sessionStorage.setItem(REOPEN_POPPA_ELF_KEY, 'true')
+    } catch {
+      // Storage blocked; they'll just reopen him from the menu
+    }
+    window.location.reload()
+  }
+
+  const copySettings = async () => {
+    if (!fix.settingsUrl) return
+    try {
+      await navigator.clipboard.writeText(fix.settingsUrl)
+      setCopied(true)
+    } catch {
+      // Clipboard blocked; the link is shown below so they can copy it by hand
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <p>To talk with Poppa Elf, the microphone needs to be on.</p>
+      {fix.action === 'reload' && (
+        <>
+          <button type="button" onClick={reload} className={FIX_BUTTON}>
+            ASK FOR THE MICROPHONE AGAIN
+          </button>
+          <p>The page will reload and Poppa Elf will call back. Tap Accept Call, then tap Allow when your browser asks. {fix.steps}</p>
+        </>
+      )}
+      {fix.action === 'copy-settings' && (
+        <>
+          <button type="button" onClick={copySettings} className={FIX_BUTTON}>
+            {copied ? 'COPIED! NOW PASTE IT' : 'COPY MICROPHONE SETTINGS LINK'}
+          </button>
+          <p>
+            {fix.steps}{' '}
+            <span className="block mt-1 break-all select-all opacity-70">{fix.settingsUrl}</span>
+          </p>
+          <p className="opacity-80">
+            Or click the icon to the left of the web address and turn on Microphone.
+          </p>
+        </>
+      )}
+      {fix.action === null && <p>{fix.steps}</p>}
+    </div>
+  )
+}
+
+/** Shown once the mic is switched back on in settings, so they know it worked */
+function MicReady() {
+  return <p className="text-[#33ff33]">Microphone is on! Poppa Elf can hear you now.</p>
 }
 
 /** Apps like Instagram open links in their own browser, which usually can't use the mic */
