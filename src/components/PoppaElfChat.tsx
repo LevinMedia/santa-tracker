@@ -363,6 +363,8 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   const startVoice = () => {
     if (voiceRef.current || isLoading) return
     stopSounds()
+    // Only when picking up Poppa Elf's ring, not when calling him from the chat
+    if (showIncomingCall) playSound('startChat')
     setShowIncomingCall(false)
     setHasInitialized(true)
     setVoiceError(null)
