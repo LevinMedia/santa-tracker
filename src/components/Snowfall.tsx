@@ -51,11 +51,18 @@ export default function Snowfall({ count = 200 }: { count?: number }) {
     )
     camera.position.z = 100
     
-    const renderer = new THREE.WebGLRenderer({ 
-      alpha: true, 
-      antialias: true,
-      powerPreference: 'low-power'
-    })
+    // Snow is decorative: if WebGL is unavailable (some embedded webviews,
+    // disabled GPU), skip it instead of crashing the whole page.
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'low-power'
+      })
+    } catch {
+      return
+    }
     renderer.setSize(window.innerWidth, window.innerHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     container.appendChild(renderer.domElement)

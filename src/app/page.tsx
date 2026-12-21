@@ -5,19 +5,17 @@ import { useEffect, useState, useRef, useCallback, useMemo, Suspense } from 'rea
 import { trackCommandClick, trackFlightSelected } from '@/lib/analytics'
 import { LIVE_FLIGHT_FILE, FLIGHT_START, FLIGHT_END } from '@/lib/flight-window'
 import {
-  ABOUT_TEXT,
   ANNOUNCEMENT_TEXT,
   ANNOUNCEMENT_TEXT_COMPLETE,
   ANNOUNCEMENT_TEXT_LIVE,
   ASCII_TITLE,
   BOOT_SEQUENCE,
   COMMAND_OPTIONS,
-  DONATE_URL,
-  GITHUB_URL,
   MENU_ITEMS,
 } from '@/lib/app-content'
 import Snowfall from '@/components/Snowfall'
 import PoppaElfChat from '@/components/PoppaElfChat'
+import AboutDrawer from '@/components/AboutDrawer'
 
 // Typewriter component for streaming text
 function TypewriterText({
@@ -88,11 +86,6 @@ function OptionsEntry({
     COMMAND_OPTIONS.filter(option => !(option.key === '5' && !isFlightComplete)),
     [isFlightComplete]
   )
-  const primaryReplayKey = useMemo(() => {
-    if (isSantaLive) return null
-    if (isFlightComplete) return '5'
-    return 'R'
-  }, [isFlightComplete, isSantaLive])
   const [visibleButtons, setVisibleButtons] = useState(!isActive ? filteredOptions.length : 0)
   
   const handleTypewriterComplete = useCallback(() => {
@@ -179,7 +172,8 @@ function OptionsEntry({
             )}
             {filteredOptions.slice(0, visibleButtons).map((option) => {
               const isDisabled = (option.href === '#' && option.key !== 'P') || !isActive
-              const isPrimaryReplay = option.key === primaryReplayKey && !isDisabled
+              // Poppa Elf is the headline option, in solid bright green
+              const isHighlighted = option.key === 'P' && !isDisabled
 
               return (
                 <div
@@ -200,7 +194,7 @@ function OptionsEntry({
                     className={`flex w-full items-center justify-start text-left px-3 py-2 tracking-[0.15em] uppercase transition-colors duration-150 whitespace-nowrap ${
                       isDisabled
                         ? 'bg-black text-[#33ff33] border border-dashed border-[#33ff33]/50 opacity-50 cursor-not-allowed'
-                        : isPrimaryReplay
+                        : isHighlighted
                           ? 'bg-[#33ff33] text-black border border-[#33ff33] hover:bg-[#29d829] hover:border-[#29d829] shadow-[0_0_20px_rgba(51,255,51,0.5)] cursor-pointer'
                           : 'bg-black text-[#33ff33] border border-[#33ff33] hover:bg-[#33ff33] hover:text-black shadow-[0_0_12px_rgba(51,255,51,0.25)] cursor-pointer'
                     }`}
@@ -225,7 +219,7 @@ interface FlightLog {
   label: string
 }
 
-type EntryKind = 'text' | 'hr' | 'ascii' | 'options' | 'countdown' | 'flight-menu' | 'github-link'
+type EntryKind = 'text' | 'hr' | 'ascii' | 'options' | 'countdown' | 'flight-menu'
 
 interface TerminalEntry {
   id: string
@@ -257,7 +251,7 @@ function HomeContent() {
   const [isShutdown, setIsShutdown] = useState(false)
   const [isSantaLive, setIsSantaLive] = useState(false)
   const [isFlightComplete, setIsFlightComplete] = useState(false)
-  const [showAboutBack, setShowAboutBack] = useState(false)
+  const [isAboutOpen, setIsAboutOpen] = useState(false)
   const [isPoppaElfOpen, setIsPoppaElfOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const hasBootRun = useRef(false)
@@ -614,10 +608,21 @@ function HomeContent() {
     [appendEntry, router, sleep, updateEntry]
   )
 
+  /** After the About drawer slides away, bring the menu back */
+  const returnFromAbout = useCallback(async () => {
+    appendEntry({
+      id: `divider-${Date.now()}`,
+      kind: 'hr',
+    })
+    await sleep(300)
+    appendOptionsEntry()
+    setShowPrompt(true)
+    setIsProcessing(false)
+  }, [appendEntry, appendOptionsEntry, sleep])
+
   const handleCommand = useCallback(
     async (cmd: string) => {
-      // Allow commands when showPrompt is true OR when showing the About back button
-      if ((!showPrompt && !showAboutBack) || isProcessing) return
+      if (!showPrompt || isProcessing) return
 
       const trimmed = cmd.trim()
       const normalized = trimmed.toUpperCase()
@@ -731,43 +736,7 @@ function HomeContent() {
         return
       }
 
-      if (normalized === 'R') {
-        setIsProcessing(true)
-        setShowPrompt(false)
-        setActiveOptionsId(null)
-        appendEntry({
-          id: `cmd-r-${Date.now()}`,
-          kind: 'text',
-          text: '> COMMAND [R] 2024 TRACKER REPLAY',
-        })
-        await sleep(200)
-
-        const frames = ['/', '-', '\\', '|']
-        const loadingId = `loading-${Date.now()}`
-        appendEntry({
-          id: loadingId,
-          kind: 'text',
-          text: 'LOADING 2024 TRACKER REPLAY / ...',
-        })
-
-        for (let i = 0; i < 18; i++) {
-          updateEntry(loadingId, `LOADING 2024 TRACKER REPLAY ${frames[i % frames.length]} ${'.'.repeat((i % 3) + 1)}`)
-          await sleep(140)
-        }
-
-        appendEntry({
-          id: `found-logs-${Date.now()}`,
-          kind: 'text',
-          text: 'REPLAY READY. LAUNCHING 2024 MISSION...',
-          className: 'mb-10'
-        })
-
-        await sleep(300)
-
-        router.push('/map?flight=2024_santa_tracker&mode=replay')
-
-        return
-      } else if (normalized === '5') {
+      if (normalized === '5') {
         setIsProcessing(true)
         setShowPrompt(false)
         setActiveOptionsId(null)
@@ -814,67 +783,8 @@ function HomeContent() {
           text: '> COMMAND [A] ABOUT THIS PROJECT',
         })
 
-        await sleep(200)
-
-        // Display the about text with a typewriter-like reveal
-        const lines = ABOUT_TEXT.split('\n')
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i]
-          if (line === '---') {
-            // Render as HR to match the rest of the app
-            appendEntry({
-              id: `about-line-${Date.now()}-${i}`,
-              kind: 'hr',
-            })
-          } else if (line.includes('[GITHUB]')) {
-            // Special handling for GitHub link
-            appendEntry({
-              id: `about-line-${Date.now()}-${i}`,
-              kind: 'github-link',
-              text: line.replace('[GITHUB]', ''),
-            })
-          } else {
-            appendEntry({
-              id: `about-line-${Date.now()}-${i}`,
-              kind: 'text',
-              text: line || ' ',
-            })
-          }
-          await sleep(30)
-        }
-
-        await sleep(500)
-
-        // Show back button (prompt will be hidden via showAboutBack state)
-        setShowAboutBack(true)
-        setUserInput('')
-        setShowPrompt(false) // Hide the READY prompt
-        setIsProcessing(false)
-        return
-      } else if (showAboutBack && normalized === 'B') {
-        setShowAboutBack(false)
-        setIsProcessing(true)
-        setUserInput('')
-        
-        appendEntry({
-          id: `back-${Date.now()}`,
-          kind: 'text',
-          text: '> COMMAND [B] BACK',
-        })
-        
-        await sleep(200)
-        
-        appendEntry({
-          id: `divider-${Date.now()}`,
-          kind: 'hr',
-        })
-        
-        await sleep(300)
-        
-        // Return to main loop with announcement + command menu
-        appendOptionsEntry()
-        setShowPrompt(true)
-        setIsProcessing(false)
+        // The terminal picks up again in returnFromAbout once the drawer closes
+        setIsAboutOpen(true)
         return
       } else if (normalized === 'S') {
         setIsProcessing(true)
@@ -951,39 +861,6 @@ function HomeContent() {
         }
 
         await sleep(3000)
-
-        appendEntry({
-          id: `divider-${Date.now()}`,
-          kind: 'hr',
-        })
-
-        appendOptionsEntry()
-        setShowPrompt(true)
-      } else if (normalized === 'D') {
-        setIsProcessing(true)
-        setShowPrompt(false)
-        setActiveOptionsId(null)
-
-        appendEntry({
-          id: `cmd-d-${Date.now()}`,
-          kind: 'text',
-          text: "> COMMAND [D] DONATE FOR PARKINSON'S RESEARCH",
-        })
-
-        await sleep(200)
-
-        appendEntry({
-          id: `donate-open-${Date.now()}`,
-          kind: 'text',
-          text: 'OPENING DONATION PAGE IN A NEW TAB...',
-          className: 'mb-10',
-        })
-
-        if (typeof window !== 'undefined') {
-          window.open(DONATE_URL, '_blank', 'noopener,noreferrer')
-        }
-
-        await sleep(300)
 
         appendEntry({
           id: `divider-${Date.now()}`,
@@ -1098,7 +975,7 @@ function HomeContent() {
 
       setIsProcessing(false)
     },
-    [activeFlightMenuId, appendEntry, appendFlightMenuEntry, appendOptionsEntry, flightLogs, handleFlightSelection, isProcessing, isSantaLive, isShutdown, router, showAboutBack, showPrompt, sleep, updateEntry],
+    [activeFlightMenuId, appendEntry, appendFlightMenuEntry, appendOptionsEntry, flightLogs, handleFlightSelection, isProcessing, isSantaLive, isShutdown, router, showPrompt, sleep, updateEntry],
   )
 
   // Keyboard input handler
@@ -1108,7 +985,7 @@ function HomeContent() {
       if (e.metaKey || e.ctrlKey) return
       
       // Don't process keyboard input when Poppa Elf chat is open
-      if (isPoppaElfOpen) return
+      if (isPoppaElfOpen || isAboutOpen) return
       
       if (!showPrompt) return
 
@@ -1126,7 +1003,7 @@ function HomeContent() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleCommand, showPrompt, userInput, isPoppaElfOpen])
+  }, [handleCommand, showPrompt, userInput, isPoppaElfOpen, isAboutOpen])
 
   return (
     <div className="w-full h-screen bg-black overflow-hidden relative">
@@ -1269,23 +1146,6 @@ function HomeContent() {
               )
             }
 
-            if (entry.kind === 'github-link') {
-              return (
-                <div key={entry.id} className="min-h-[1.5em]">
-                  {entry.text}
-                  <a
-                    href={GITHUB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline hover:text-white transition-colors"
-                  >
-                    GitHub
-                  </a>
-                  .
-                </div>
-              )
-            }
-
             if (entry.kind === 'countdown') {
               return (
                 <div key={entry.id} className="min-h-[1.5em]">
@@ -1333,26 +1193,15 @@ function HomeContent() {
           </div>
         )}
 
-        {/* About back button */}
-        {showAboutBack && (
-          <div className="mt-6 animate-fadeIn">
-            <button
-              type="button"
-              onClick={() => handleCommand('B')}
-              className="flex items-center justify-start text-left px-3 py-2 tracking-[0.15em] uppercase transition-colors duration-150 whitespace-nowrap bg-black text-[#33ff33] border border-[#33ff33] hover:bg-[#33ff33] hover:text-black shadow-[0_0_12px_rgba(51,255,51,0.25)] cursor-pointer"
-            >
-              <span className="font-bold underline">B</span>
-              <span className="ml-3 leading-none">BACK</span>
-            </button>
-          </div>
-        )}
-
         {/* Bottom padding for scroll (hidden during shutdown) */}
         {!isShutdown && <div className="h-20" />}
       </div>
 
       {/* Poppa Elf Chat */}
       <PoppaElfChat isOpen={isPoppaElfOpen} onClose={() => setIsPoppaElfOpen(false)} />
+
+      {/* About */}
+      <AboutDrawer open={isAboutOpen} onClose={() => setIsAboutOpen(false)} onClosed={returnFromAbout} />
     </div>
   )
 }
