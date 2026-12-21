@@ -2,8 +2,10 @@
  * Sound effects for the Poppa Elf drawer.
  *
  * Uses one shared AudioContext rather than <audio> elements: mobile browsers
- * only let a sound start from a tap, but once the tap that opens the drawer has
- * started the context, later sounds (the ring, incoming messages) can play too.
+ * only let a sound start from a tap, but once a tap has started the context,
+ * later sounds (the ring, incoming messages) can play too. The drawer's sounds
+ * start from React effects, which may run after the tap has ended, so the tap
+ * that opens the drawer calls unlockSounds() itself.
  * Sounds are a nicety, so anything that goes wrong here just means silence.
  */
 
@@ -23,7 +25,9 @@ const VOLUME = 0.6
 /** Silence between rings */
 const RING_PAUSE_SECONDS = 1
 /** A sound that takes longer than this to load has missed its moment */
-const TOO_LATE_MS = 1500
+const TOO_LATE_MS = 2500
+/** The ring waits this long at most for the sound before it to finish */
+const RING_WAIT_MS = 4000
 
 let context: AudioContext | null = null
 let output: GainNode | null = null
@@ -49,15 +53,54 @@ function fetchFile(name: SoundName): Promise<ArrayBuffer> {
   return file
 }
 
-/** Creates or wakes the context. Must run synchronously from the tap the first time. */
-function wakeContext(): { context: AudioContext; ready: Promise<void> } {
+/** Settles when the promise does, or after ms, whichever comes first */
+function within(promise: Promise<unknown>, ms: number): Promise<void> {
+  return Promise.race([
+    promise.then(() => {}, () => {}),
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ])
+}
+
+function getContext(): AudioContext {
   if (!context) {
     context = new AudioContext()
     output = context.createGain()
     output.gain.value = VOLUME
     output.connect(context.destination)
   }
+  return context
+}
+
+/**
+ * Starts (or restarts) the context. Outside a tap, Safari leaves resume() pending
+ * until the next tap, so callers must never wait on it without a time limit.
+ */
+function wakeContext(): { context: AudioContext; ready: Promise<void> } {
+  const context = getContext()
   return { context, ready: context.state === 'running' ? Promise.resolve() : context.resume() }
+}
+
+let listening = false
+
+/**
+ * Call synchronously from the tap that opens the drawer, so mobile browsers let
+ * the sounds play. From then on, any tap or key press restarts the context if
+ * iOS has suspended it (a phone call, the voice call's mic, switching apps).
+ */
+export function unlockSounds() {
+  try {
+    wakeContext().ready.catch(() => {})
+  } catch {
+    return // No audio on this device
+  }
+  if (listening) return
+  listening = true
+  const revive = () => {
+    if (context && context.state !== 'running') context.resume().catch(() => {})
+  }
+  for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
+    window.addEventListener(event, revive, { capture: true, passive: true })
+  }
 }
 
 function loadBuffer(context: AudioContext, name: SoundName): Promise<AudioBuffer> {
@@ -99,8 +142,10 @@ export function playSound(name: SoundName) {
   const askedAt = Date.now()
   const play = async () => {
     const { context, ready } = wakeContext()
-    const [buffer] = await Promise.all([loadBuffer(context, name), ready])
+    const [buffer] = await Promise.all([loadBuffer(context, name), within(ready, TOO_LATE_MS)])
     if (startedIn !== generation || Date.now() - askedAt > TOO_LATE_MS) return
+    // Still locked: skip it rather than have it play late on the next tap
+    if (context.state !== 'running') return
     await startSource(context, buffer).ended
   }
   lastSound = play().catch(() => {})
@@ -118,8 +163,10 @@ export function startRinging(): () => void {
   let source: AudioBufferSourceNode | null = null
 
   const ring = async () => {
+    // No waiting on the context: if it's still locked, the ring starts with the next tap
     const { context, ready } = wakeContext()
-    const [buffer] = await Promise.all([loadBuffer(context, 'incomingCall'), ready, lastSound])
+    ready.catch(() => {})
+    const [buffer] = await Promise.all([loadBuffer(context, 'incomingCall'), within(lastSound, RING_WAIT_MS)])
     if (stopped) return
     // Put the pause inside the loop so the browser keeps time, not a timer
     const withPause = context.createBuffer(

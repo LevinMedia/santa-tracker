@@ -503,7 +503,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
       const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred. Please try again!'
       setMessages(prev => prev.map(msg => 
         msg.id === assistantMessageId
-          ? { ...msg, content: `Oh my snowflakes! I apologize, but ${errorMessage}` }
+          ? { ...msg, content: `Frost my whiskers! I apologize, but ${errorMessage}` }
           : msg
       ))
       setIsLoading(false)
