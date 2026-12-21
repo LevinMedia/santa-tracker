@@ -1,14 +1,36 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import ReactMarkdown from 'react-markdown'
+import Drawer from '@/components/Drawer'
+import { CallError, CallStage, IncomingCall } from '@/components/PoppaElfCall'
+import { trackPoppaElfCall } from '@/lib/analytics'
+import {
+  GREETING_PROMPT,
+  PoppaElfVoiceSession,
+  isInAppBrowser,
+  voiceSupported,
+  type VoiceEvent,
+  type VoiceFailure,
+  type VoiceStatus,
+} from '@/lib/poppa-elf/voice-session'
 
 interface Message {
   id: string
-  role: 'user' | 'assistant'
+  // 'tool' lines note when Poppa Elf checked his flight records during a call
+  role: 'user' | 'assistant' | 'tool'
   content: string
   timestamp: Date
 }
+
+const TOOL_DESCRIPTIONS: Record<string, string> = {
+  get_stops_by_time: 'checking the flight clock...',
+  calculate_statistics: 'crunching flight numbers...',
+  search_stops_by_region: 'scanning the map...',
+}
+
+/** The intro lines aren't part of the conversation */
+const isIntroLine = (message: Message) => message.id.startsWith('connection-') || message.id.startsWith('entered-')
 
 interface PoppaElfChatProps {
   isOpen: boolean
@@ -24,8 +46,22 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   const [hasInitialized, setHasInitialized] = useState(false)
   const [showIntro, setShowIntro] = useState(false)
   const [introStep, setIntroStep] = useState<'connecting' | 'entered' | 'greeting' | 'complete'>('connecting')
-  const [greetingMessage, setGreetingMessage] = useState('')
   const [connectingDots, setConnectingDots] = useState('')
+  // An empty chat opens as an incoming call: accept to talk, or chat by typing
+  const [showIncomingCall, setShowIncomingCall] = useState(false)
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+  const [voiceError, setVoiceError] = useState<{ reason: VoiceFailure; message: string } | null>(null)
+  const voiceRef = useRef<PoppaElfVoiceSession | null>(null)
+  const callStartedAtRef = useRef<number | null>(null)
+  const isVoiceActive = voiceStatus !== null && voiceStatus !== 'ended'
+
+  const stopVoice = useCallback(() => {
+    voiceRef.current?.stop()
+  }, [])
+
+  // Hang up if the page goes away mid-call
+  useEffect(() => stopVoice, [stopVoice])
 
   // Load messages from sessionStorage when chat opens, or start intro sequence
   useEffect(() => {
@@ -36,28 +72,33 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
           const parsed = JSON.parse(savedMessages)
           if (parsed.length > 0) {
             // User has saved messages, use those
-            setMessages(parsed.map((msg: any) => ({
+            setMessages(parsed.map((msg: Omit<Message, 'timestamp'> & { timestamp: string }) => ({
               ...msg,
               timestamp: new Date(msg.timestamp)
             })))
             setHasInitialized(true)
             return
           }
-        } catch (e) {
-          // Invalid data, fall through to start intro
+        } catch {
+          // Invalid data, fall through to the incoming call
         }
       }
-      // No saved messages - start intro sequence
-      setShowIntro(true)
-      setIntroStep('connecting')
+      // No saved messages - Poppa Elf calls
+      setShowIncomingCall(true)
     } else if (!isOpen) {
-      // Reset initialization when closed
-      setHasInitialized(false)
-      setShowIntro(false)
-      setIntroStep('connecting')
-      setGreetingMessage('')
+      // Hang up the moment it closes; the rest resets once the drawer has slid away
+      stopVoice()
     }
-  }, [isOpen, hasInitialized])
+  }, [isOpen, hasInitialized, stopVoice])
+
+  /** Reset once the drawer is fully closed, so its content doesn't change while sliding down */
+  const resetAfterClose = () => {
+    setHasInitialized(false)
+    setShowIntro(false)
+    setShowIncomingCall(false)
+    setIntroStep('connecting')
+    setVoiceError(null)
+  }
 
   // Handle intro sequence
   useEffect(() => {
@@ -115,7 +156,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
           body: JSON.stringify({ 
             messages: [{ 
               role: 'user', 
-              content: 'Hello! Please introduce yourself with a warm, friendly greeting.' 
+              content: GREETING_PROMPT 
             }] 
           }),
         })
@@ -139,7 +180,6 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
             if (value) {
               const chunk = decoder.decode(value, { stream: true })
               accumulatedContent += chunk
-              setGreetingMessage(accumulatedContent)
               
               // Update the greeting message in the messages array as it streams
               setMessages(prev => prev.map(msg => 
@@ -157,7 +197,6 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
         // Log error but don't show it to the user - use fallback greeting instead
         console.error('Error getting greeting:', error)
         finalGreetingContent = 'Well hello there! I\'m Poppa Elf, the oldest and wisest elf at the North Pole. How can I help you today?'
-        setGreetingMessage(finalGreetingContent)
         
         // Update message with error fallback
         setMessages(prev => prev.map(msg => 
@@ -210,21 +249,108 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   }, [messages, hasInitialized])
 
   const clearChatHistory = () => {
+    stopVoice()
     // Clear sessionStorage
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('poppa-elf-messages')
     }
-    // Reset to empty and start intro sequence
+    // Reset to empty and ring again
     setMessages([])
     setHasInitialized(false)
+    setShowIntro(false)
+    setIntroStep('connecting')
+    setVoiceError(null)
+    setShowIncomingCall(true)
+  }
+
+  // Voice calls
+
+  /** Adds or replaces a line, keeping a child's late transcript above Poppa Elf's reply to it */
+  const upsertLine = useCallback((id: string, role: Message['role'], content: string, append = false) => {
+    setMessages(prev => {
+      const index = prev.findIndex(msg => msg.id === id)
+      if (index !== -1) {
+        const next = [...prev]
+        next[index] = { ...next[index], content: append ? next[index].content + content : content }
+        return next
+      }
+      const line: Message = { id, role, content, timestamp: new Date() }
+      const last = prev[prev.length - 1]
+      if (role === 'user' && last?.role === 'assistant' && last.id.startsWith('voice-assistant-')) {
+        return [...prev.slice(0, -1), line, last]
+      }
+      return [...prev, line]
+    })
+  }, [])
+
+  const handleVoiceEvent = useCallback(
+    (event: VoiceEvent) => {
+      switch (event.type) {
+        case 'status':
+          setVoiceStatus(event.status)
+          if (event.status === 'ended') {
+            voiceRef.current = null
+            setSecondsLeft(null)
+            if (callStartedAtRef.current !== null) {
+              trackPoppaElfCall('ended', { seconds: Math.round((Date.now() - callStartedAtRef.current) / 1000) })
+              callStartedAtRef.current = null
+            }
+            setTimeout(() => inputRef.current?.focus(), 100)
+          }
+          break
+        case 'userTranscript':
+          if (event.text) upsertLine(`voice-user-${event.id}`, 'user', event.text)
+          break
+        case 'assistantDelta':
+          upsertLine(`voice-assistant-${event.id}`, 'assistant', event.text, true)
+          break
+        case 'toolCall':
+          upsertLine(
+            `tool-${Date.now()}-${event.name}`,
+            'tool',
+            TOOL_DESCRIPTIONS[event.name] ?? 'checking the flight records...'
+          )
+          break
+        case 'secondsLeft':
+          setSecondsLeft(event.seconds)
+          break
+        case 'failed':
+          setVoiceError({ reason: event.reason, message: event.message })
+          trackPoppaElfCall('failed', { reason: event.reason })
+          break
+      }
+    },
+    [upsertLine]
+  )
+
+  /** Starts a call. Runs straight from a tap so the browser allows the mic prompt and audio. */
+  const startVoice = () => {
+    if (voiceRef.current || isLoading) return
+    setShowIncomingCall(false)
+    setHasInitialized(true)
+    setVoiceError(null)
+    setVoiceStatus('connecting')
+    const prior = messages
+      .filter(msg => msg.role !== 'tool' && !isIntroLine(msg) && msg.content.trim())
+      .map(msg => ({ role: msg.role as 'user' | 'assistant', content: msg.content }))
+    const session = new PoppaElfVoiceSession(handleVoiceEvent, prior)
+    voiceRef.current = session
+    callStartedAtRef.current = Date.now()
+    trackPoppaElfCall('accepted', { fromChat: prior.length > 0 })
+    session.start()
+  }
+
+  const startChat = () => {
+    setShowIncomingCall(false)
     setShowIntro(true)
     setIntroStep('connecting')
-    setGreetingMessage('')
   }
+
+  const voiceLevel = useCallback(() => voiceRef.current?.outputLevel() ?? null, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || isLoading) return
+    if (!input.trim() || isLoading || isVoiceActive) return
 
     const userMessage: Message = {
       id: `user-${Date.now()}`,
@@ -251,7 +377,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
       // Prepare messages for API (convert to format expected by API)
       // Limit to last 4 messages (2 exchanges) to avoid token limit issues
       // The backend will further limit if needed
-      const recentMessages = [...messages, userMessage].slice(-4)
+      const recentMessages = [...messages, userMessage].filter(msg => msg.role !== 'tool').slice(-4)
       const apiMessages = recentMessages.map(msg => ({
         role: msg.role,
         content: msg.content,
@@ -359,7 +485,10 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
     }
   }, [isOpen])
 
-  if (!isOpen) return null
+  // False on the server, but the drawer only renders on the client once opened
+  const canCall = voiceSupported()
+  // In-app webviews (Instagram, TikTok…) usually can't use the mic; IncomingCall shows help for them instead
+  const canCallFromInput = canCall && !isInAppBrowser()
 
   return (
     <>
@@ -381,57 +510,33 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
           animation: shimmer 3s linear infinite;
         }
       `}</style>
-      {/* Backdrop overlay */}
-      <div
-        className="fixed inset-0 bg-black/80 z-[1001] md:bg-black/60"
-        onClick={onClose}
-      />
-
-      {/* Chat drawer */}
-      <div
-        className={`
-          fixed z-[1002] font-mono
-          left-0 right-0 top-0 bottom-0 h-[100dvh] max-h-[100dvh]
-          md:h-full md:max-h-full md:left-auto md:right-0 md:top-0 md:w-96
-          transform transition-transform duration-300 ease-out
-          ${isOpen ? 'translate-y-0 md:translate-x-0' : 'translate-y-full md:translate-x-full'}
-        `}
+      <Drawer
+        open={isOpen}
+        onClose={onClose}
+        onClosed={resetAfterClose}
+        title="ASK POPPA ELF"
+        actions={
+          <button
+            type="button"
+            onClick={clearChatHistory}
+            className="flex items-center gap-1.5 bg-black text-[#33ff33] border border-[#33ff33] hover:bg-[#33ff33] hover:text-black transition-colors text-xs px-2 py-1 cursor-pointer"
+          >
+            CLEAR
+          </button>
+        }
       >
-        <div className="h-full flex flex-col bg-black border border-[#33ff33]/60 md:border-r-0 md:border-t-0 md:border-b-0 md:border-l-2">
-          {/* Header */}
-          <div className="flex-shrink-0 flex items-center justify-between px-3 py-2 bg-[#33ff33]/10 border-b border-[#33ff33]/40">
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1">
-                <div className="w-2.5 h-2.5 rounded-full bg-[#33ff33]/40 border border-[#33ff33]/60" />
-                <div className="w-2.5 h-2.5 rounded-full bg-[#33ff33]/40 border border-[#33ff33]/60" />
-                <div className="w-2.5 h-2.5 rounded-full bg-[#33ff33]/40 border border-[#33ff33]/60" />
-              </div>
-              <span className="text-[#33ff33] text-xs uppercase tracking-wider">
-                ASK POPPA ELF
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={clearChatHistory}
-                className="flex items-center gap-1.5 bg-black text-[#33ff33] border border-[#33ff33] hover:bg-[#33ff33] hover:text-black transition-colors text-xs px-2 py-1 cursor-pointer"
-              >
-                CLEAR
-              </button>
-              <button
-                onClick={onClose}
-                className="flex items-center gap-1.5 bg-[#33ff33] text-black border border-[#33ff33] hover:bg-black hover:text-[#33ff33] transition-colors text-xs px-2 py-1 cursor-pointer"
-              >
-                CLOSE
-              </button>
-            </div>
-          </div>
-
+          {isVoiceActive && voiceStatus ? (
+            <CallStage status={voiceStatus} secondsLeft={secondsLeft} getLevel={voiceLevel} onHangUp={stopVoice} />
+          ) : showIncomingCall ? (
+            <IncomingCall canCall={canCall} onAccept={startVoice} onChat={startChat} />
+          ) : (
+          <>
           {/* Messages area */}
           <div
             ref={messagesContainerRef}
             className="flex-1 overflow-y-auto min-h-0 p-4 pb-6 md:pb-4 scrollbar-thin"
           >
-            <div className="flex flex-col space-y-4">
+            <div className="flex flex-col space-y-4 w-full max-w-3xl mx-auto">
               {/* Intro sequence - only show connecting animation while connecting */}
               {showIntro && introStep === 'connecting' && (
                 <div className="py-1 self-start">
@@ -443,12 +548,17 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
 
               {!showIntro && messages.length === 0 && (
                 <div className="text-center text-[#66ff66]/60 text-sm mt-8">
-                  <p className="mb-2">Well hello there! I'm Poppa Elf, the oldest and wisest elf at the North Pole.</p>
+                  <p className="mb-2">Well hello there! I&apos;m Poppa Elf, the oldest and wisest elf at the North Pole.</p>
                   <p>Ask me anything about Santa&apos;s 2025 flight!</p>
                 </div>
               )}
 
               {messages.map((message) => (
+                message.role === 'tool' ? (
+                  <div key={message.id} className="self-start text-[11px] text-[#33ff33]/60">
+                    🔧 {message.content}
+                  </div>
+                ) :
                 (message.role === 'assistant' && !message.content.trim() ? null : (
                 <div
                   key={message.id}
@@ -498,6 +608,10 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
                 ))
               ))}
 
+              {voiceError && (
+                <CallError reason={voiceError.reason} message={voiceError.message} onRetry={startVoice} />
+              )}
+
               {isLoading && (
                 <div className="p-3 self-start">
                   <div className="pulse-roll-text whitespace-pre-wrap break-words" style={{ fontSize: '12px' }}>
@@ -510,7 +624,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
 
           {/* Input area */}
           <div className="flex-shrink-0 p-3 border-t border-[#33ff33]/30 sticky bottom-0 left-0 right-0 bg-black">
-            <form onSubmit={handleSubmit} className="flex gap-2">
+            <form onSubmit={handleSubmit} className="flex gap-2 w-full max-w-3xl mx-auto">
               <input
                 ref={inputRef}
                 type="text"
@@ -520,17 +634,30 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
                 className="flex-1 bg-black border border-[#33ff33]/50 text-[#33ff33] text-base px-3 py-2 focus:outline-none focus:border-[#33ff33]"
                 disabled={isLoading || showIntro}
               />
-              <button
-                type="submit"
-                disabled={!input.trim() || isLoading || showIntro}
-                className="bg-[#33ff33] text-black border border-[#33ff33] hover:bg-black hover:text-[#33ff33] transition-colors text-xs px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                SEND
-              </button>
+              {canCallFromInput && !input.trim() ? (
+                <button
+                  type="button"
+                  onClick={startVoice}
+                  disabled={isLoading || showIntro}
+                  aria-label="Call Poppa Elf"
+                  className="bg-[#33ff33] text-black border border-[#33ff33] hover:bg-black hover:text-[#33ff33] transition-colors text-xs px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  CALL
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim() || isLoading || showIntro}
+                  className="bg-[#33ff33] text-black border border-[#33ff33] hover:bg-black hover:text-[#33ff33] transition-colors text-xs px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  SEND
+                </button>
+              )}
             </form>
           </div>
-        </div>
-      </div>
+          </>
+          )}
+      </Drawer>
     </>
   )
 }

@@ -128,3 +128,36 @@ body {
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: rgba(51, 255, 51, 0.5);
 }
+
+/* Poppa Elf incoming call: a quick wobble, then a pause, like a ringing phone */
+@keyframes poppa-ring {
+  0% { transform: rotate(0deg); }
+  4% { transform: rotate(-10deg); }
+  8% { transform: rotate(10deg); }
+  12% { transform: rotate(-8deg); }
+  16% { transform: rotate(8deg); }
+  20% { transform: rotate(-5deg); }
+  24% { transform: rotate(5deg); }
+  28%, 100% { transform: rotate(0deg); }
+}
+
+.animate-poppa-ring {
+  animation: poppa-ring 1.8s ease-in-out infinite;
+}
+
+/* Pulsing status line during a call */
+@keyframes poppa-status {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.animate-poppa-status {
+  animation: poppa-status 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-poppa-ring,
+  .animate-poppa-status {
+    animation: none;
+  }
+}

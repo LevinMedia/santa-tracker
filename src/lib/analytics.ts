@@ -30,3 +30,11 @@ export const trackPageView = (path: string, params?: Record<string, string>) => 
     ...params 
   })
 }
+
+/** Poppa Elf voice calls: accepted, ended (with length), or failed (with why) */
+export const trackPoppaElfCall = (
+  event: 'accepted' | 'ended' | 'failed',
+  properties: Record<string, string | number | boolean> = {}
+) => {
+  track(`poppa_elf_call_${event}`, properties)
+}
