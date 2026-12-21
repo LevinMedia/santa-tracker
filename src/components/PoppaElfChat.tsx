@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import Drawer from '@/components/Drawer'
 import { CallError, CallStage, IncomingCall } from '@/components/PoppaElfCall'
 import { trackPoppaElfCall } from '@/lib/analytics'
+import { playSound, preloadSounds, startRinging, stopSounds } from '@/lib/poppa-elf/sounds'
 import {
   GREETING_PROMPT,
   PoppaElfVoiceSession,
@@ -59,6 +60,26 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   const stopVoice = useCallback(() => {
     voiceRef.current?.stop()
   }, [])
+
+  // Drawer sounds. A ref, so replies that arrive after closing stay silent.
+  const isOpenRef = useRef(false)
+  useEffect(preloadSounds, [])
+  useEffect(() => {
+    if (isOpen === isOpenRef.current) return
+    isOpenRef.current = isOpen
+    stopSounds()
+    playSound(isOpen ? 'startup' : 'shutdown')
+  }, [isOpen])
+
+  // Ring for as long as the incoming call is on screen, once the startup sound has finished
+  const isRinging = isOpen && showIncomingCall && !isVoiceActive
+  useEffect(() => {
+    if (isRinging) return startRinging()
+  }, [isRinging])
+
+  const playReceived = () => {
+    if (isOpenRef.current) playSound('messageReceived')
+  }
 
   // Hang up if the page goes away mid-call
   useEffect(() => stopVoice, [stopVoice])
@@ -179,6 +200,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
 
             if (value) {
               const chunk = decoder.decode(value, { stream: true })
+              if (!accumulatedContent.trim() && chunk.trim()) playReceived()
               accumulatedContent += chunk
               
               // Update the greeting message in the messages array as it streams
@@ -198,6 +220,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
         console.error('Error getting greeting:', error)
         finalGreetingContent = 'Well hello there! I\'m Poppa Elf, the oldest and wisest elf at the North Pole. How can I help you today?'
         
+        playReceived()
         // Update message with error fallback
         setMessages(prev => prev.map(msg => 
           msg.id === greetingMsgId
@@ -291,6 +314,8 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
           if (event.status === 'ended') {
             voiceRef.current = null
             setSecondsLeft(null)
+            // Closing the drawer mid-call plays the shutdown sound instead
+            if (isOpenRef.current) playSound('hangUp')
             if (callStartedAtRef.current !== null) {
               trackPoppaElfCall('ended', { seconds: Math.round((Date.now() - callStartedAtRef.current) / 1000) })
               callStartedAtRef.current = null
@@ -326,6 +351,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   /** Starts a call. Runs straight from a tap so the browser allows the mic prompt and audio. */
   const startVoice = () => {
     if (voiceRef.current || isLoading) return
+    stopSounds()
     setShowIncomingCall(false)
     setHasInitialized(true)
     setVoiceError(null)
@@ -341,6 +367,8 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
   }
 
   const startChat = () => {
+    stopSounds()
+    playSound('startChat')
     setShowIncomingCall(false)
     setShowIntro(true)
     setIntroStep('connecting')
@@ -359,6 +387,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
       timestamp: new Date()
     }
 
+    playSound('messageSent')
     setMessages(prev => [...prev, userMessage])
     setInput('')
     setIsLoading(true)
@@ -436,6 +465,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
             if (!hasStartedStreaming && accumulatedContent.trim().length > 0) {
               setIsLoading(false)
               hasStartedStreaming = true
+              playReceived()
             }
 
             // Update the message with accumulated content
@@ -455,6 +485,7 @@ export default function PoppaElfChat({ isOpen, onClose }: PoppaElfChatProps) {
       }
     } catch (error) {
       console.error('Error sending message:', error)
+      playReceived()
       const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred. Please try again!'
       setMessages(prev => prev.map(msg => 
         msg.id === assistantMessageId
