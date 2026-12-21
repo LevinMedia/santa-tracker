@@ -96,6 +96,13 @@ export const COMMAND_OPTIONS: CommandOption[] = [
     href: `/map?flight=${currentFlightYear}_santa_tracker&mode=replay`,
     delay: 5200,
   },
+  // The menu shows one replay: '5' once this year's flight is over, otherwise last year's 'R'
+  {
+    key: 'R',
+    label: `Watch ${previousFlightYear} Santa tracker replay`,
+    href: `/map?flight=${previousFlightYear}_santa_tracker&mode=replay`,
+    delay: 5250,
+  },
   { key: 'S', label: 'SHARE SANTA TRACKER', href: '/share', delay: 5400 },
   { key: 'A', label: 'ABOUT THIS PROJECT', href: '/about', delay: 5450 },
 ]

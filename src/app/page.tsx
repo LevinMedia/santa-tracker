@@ -11,7 +11,6 @@ import {
   ASCII_TITLE,
   BOOT_SEQUENCE,
   COMMAND_OPTIONS,
-  DONATE_URL,
   MENU_ITEMS,
   currentFlightYear,
   previousFlightYear,
@@ -479,17 +478,6 @@ function HomeContent() {
       if (key === 'A') {
         setUserInput('')
         setIsAboutOpen(true)
-        return
-      }
-
-      if (key === 'D') {
-        // Open before any await so the browser treats it as part of the click
-        window.open(DONATE_URL, '_blank', 'noopener,noreferrer')
-        beginCommand("DONATE FOR PARKINSON'S RESEARCH")
-        await sleep(200)
-        append('text', 'OPENING DONATION PAGE IN A NEW TAB...', true)
-        await sleep(1500)
-        resetToMenu()
         return
       }
 
