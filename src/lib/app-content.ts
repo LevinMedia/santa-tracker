@@ -98,7 +98,6 @@ export const COMMAND_OPTIONS: CommandOption[] = [
   },
   { key: 'S', label: 'SHARE SANTA TRACKER', href: '/share', delay: 5400 },
   { key: 'A', label: 'ABOUT THIS PROJECT', href: '/about', delay: 5450 },
-  { key: 'Q', label: 'QUIT', href: '/quit', delay: 5500 },
 ]
 
 export const ABOUT_TEXT = `---
