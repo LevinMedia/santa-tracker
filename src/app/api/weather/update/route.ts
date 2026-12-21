@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as fs from 'fs'
 import * as path from 'path'
+import { LIVE_FLIGHT_FILE } from '@/lib/flight-window'
 
 interface WeatherUpdate {
   stop_number: number
@@ -23,8 +24,9 @@ export async function POST(request: NextRequest) {
     }
     
     // Only allow updating specific CSV files for security
-    const allowedFiles = ['2025_santa_tracker.csv']
-    const fileName = dataFile?.replace(/^\//, '') || '2025_santa_tracker.csv'
+    const liveFile = `${LIVE_FLIGHT_FILE}.csv`
+    const allowedFiles = [liveFile]
+    const fileName = dataFile?.replace(/^\//, '') || liveFile
     
     if (!allowedFiles.includes(fileName)) {
       return NextResponse.json({ error: 'Invalid data file' }, { status: 400 })

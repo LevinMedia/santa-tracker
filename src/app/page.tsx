@@ -11,7 +11,6 @@ import {
   ASCII_TITLE,
   BOOT_SEQUENCE,
   COMMAND_OPTIONS,
-  DONATE_URL,
   MENU_ITEMS,
   currentFlightYear,
   previousFlightYear,
@@ -360,11 +359,18 @@ function HomeContent() {
   }, [])
 
   useEffect(() => {
+    // Before the flight: to liftoff, holding at zero until the phase check swaps in "IT'S SANTA
+    // TIME". Once the flight is complete: to next Christmas (local midnight), since next year's
+    // flight window isn't known yet.
     const updateCountdown = () => {
       const now = new Date()
-      const christmas = new Date(now.getFullYear(), 11, 25)
-      if (now > christmas) christmas.setFullYear(now.getFullYear() + 1)
-      const diff = Math.max(0, christmas.getTime() - now.getTime())
+      let target = FLIGHT_START
+      if (phase === 'complete') {
+        const christmas = new Date(now.getFullYear(), 11, 25)
+        if (now > christmas) christmas.setFullYear(now.getFullYear() + 1)
+        target = christmas.getTime()
+      }
+      const diff = Math.max(0, target - now.getTime())
       setCountdown({
         days: Math.floor(diff / 86_400_000),
         hours: Math.floor((diff % 86_400_000) / 3_600_000),
@@ -375,7 +381,7 @@ function HomeContent() {
     updateCountdown()
     const interval = setInterval(updateCountdown, 1000)
     return () => clearInterval(interval)
-  }, [])
+  }, [phase])
 
   // Whether a phase change may rebuild the menu: it's on screen and nothing else is going on
   const menuIsIdle = useRef(false)
@@ -479,17 +485,6 @@ function HomeContent() {
       if (key === 'A') {
         setUserInput('')
         setIsAboutOpen(true)
-        return
-      }
-
-      if (key === 'D') {
-        // Open before any await so the browser treats it as part of the click
-        window.open(DONATE_URL, '_blank', 'noopener,noreferrer')
-        beginCommand("DONATE FOR PARKINSON'S RESEARCH")
-        await sleep(200)
-        append('text', 'OPENING DONATION PAGE IN A NEW TAB...', true)
-        await sleep(1500)
-        resetToMenu()
         return
       }
 

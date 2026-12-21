@@ -1,10 +1,10 @@
 import { tool } from '@openai/agents'
-import { searchStopsByUTCTime, parseTime, parseTimezone, localTimeToUTC } from '@/lib/flight-data'
+import { searchStopsByUTCTime, parseTime, parseTimezone, localTimeToUTC, RECORDED_FLIGHT_YEAR } from '@/lib/flight-data'
 
 /**
  * Tool: Get stops by time
  * 
- * Searches for stops in Santa's 2024 flight at a specific time.
+ * Searches for stops in Santa's recorded (last year's) flight at a specific time.
  * Converts the query time to UTC, then finds all stops at that UTC moment,
  * showing what the local time was at each stop.
  * 
@@ -15,7 +15,7 @@ import { searchStopsByUTCTime, parseTime, parseTimezone, localTimeToUTC } from '
  */
 export const getStopsByTimeTool = tool({
   name: 'get_stops_by_time',
-  description: `Find stops in Santa's 2024 flight at a specific time. Use this when the user asks about where Santa was at a specific time in a specific timezone (e.g., "Where was Santa at 10pm EST?", "Where was Santa at 10pm in California?", "Where was Santa at 10pm PST?"). The tool converts the query time to UTC and finds all stops at that moment, showing what the local time was at each location. If no timezone is specified, assume UTC.`,
+  description: `Find stops in Santa's ${RECORDED_FLIGHT_YEAR} flight at a specific time. Use this when the user asks about where Santa was at a specific time in a specific timezone (e.g., "Where was Santa at 10pm EST?", "Where was Santa at 10pm in California?", "Where was Santa at 10pm PST?"). The tool converts the query time to UTC and finds all stops at that moment, showing what the local time was at each location. If no timezone is specified, assume UTC.`,
   parameters: {
     type: 'object' as const,
     properties: {
@@ -86,7 +86,7 @@ export const getStopsByTimeTool = tool({
     const stops = searchStopsByUTCTime(utcHour)
     
     if (stops.length === 0) {
-      return `No stops found at ${time} ${timezoneLabel} (${utcHour}:00 UTC) in Santa's 2024 flight records.`
+      return `No stops found at ${time} ${timezoneLabel} (${utcHour}:00 UTC) in Santa's ${RECORDED_FLIGHT_YEAR} flight records.`
     }
     
     // Group stops by country and state/province for a summary view

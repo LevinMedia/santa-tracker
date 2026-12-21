@@ -12,7 +12,7 @@ import { parse } from 'csv-parse/sync'
 import { join } from 'path'
 
 // Configuration - which CSV file to use for live flight
-const LIVE_FLIGHT_FILE = '2025_santa_tracker.csv'
+const LIVE_FLIGHT_FILE = '2026_santa_tracker.csv'
 
 interface FlightStop {
   stop_number: string

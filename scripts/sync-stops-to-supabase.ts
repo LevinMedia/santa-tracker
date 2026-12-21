@@ -1,5 +1,5 @@
 /**
- * Sync stops from 2025_santa_tracker.csv to Supabase live_weather table
+ * Sync stops from the live flight CSV (see src/lib/flight-window.ts) to Supabase live_weather table
  * 
  * This script:
  * 1. Reads all stops from the CSV
@@ -13,6 +13,7 @@ import * as path from 'path'
 import { fileURLToPath } from 'url'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
+import { LIVE_FLIGHT_FILE } from '../src/lib/flight-window'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -91,7 +92,7 @@ async function syncStops() {
   console.log('🎅 Syncing stops from CSV to Supabase...\n')
   
   // Read CSV
-  const csvPath = path.join(__dirname, '../public/2025_santa_tracker.csv')
+  const csvPath = path.join(__dirname, `../public/${LIVE_FLIGHT_FILE}.csv`)
   const csvContent = fs.readFileSync(csvPath, 'utf-8')
   const stops = parseCSV(csvContent)
   

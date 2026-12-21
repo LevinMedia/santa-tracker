@@ -132,7 +132,7 @@ struct HomeView: View {
                 .sensoryFeedback(.impact(weight: .medium), trigger: model.introReplayCount)
                 .accessibilityAction(named: "Replay intro") { model.replayIntro() }
         case .countdown:
-            CountdownLine(isLive: model.isLive, isComplete: model.phase == .complete)
+            CountdownLine(isLive: model.isLive, isComplete: model.phase == .complete, flightStart: configStore.config.flight.startDate)
         case .menu:
             MenuEntry(
                 model: model,
@@ -203,10 +203,11 @@ private struct AsciiTitle: View {
     }
 }
 
-/// Counts down to local midnight on Christmas, the same as the web
+/// Counts down to liftoff before the flight, then to local midnight next Christmas, the same as the web
 private struct CountdownLine: View {
     let isLive: Bool
     let isComplete: Bool
+    let flightStart: Date
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -217,11 +218,15 @@ private struct CountdownLine: View {
 
     private func text(now: Date) -> String {
         if isLive { return "    IT'S SANTA TIME LET'S GOOOOO 🎅🎄🎁" }
-        let calendar = Calendar.current
-        let year = calendar.component(.year, from: now)
-        var christmas = calendar.date(from: DateComponents(year: year, month: 12, day: 25))!
-        if now > christmas { christmas = calendar.date(from: DateComponents(year: year + 1, month: 12, day: 25))! }
-        let diff = max(0, Int(christmas.timeIntervalSince(now)))
+        // Holds at zero after liftoff until the phase check swaps in the live text
+        var target = flightStart
+        if isComplete {
+            let calendar = Calendar.current
+            let year = calendar.component(.year, from: now)
+            target = calendar.date(from: DateComponents(year: year, month: 12, day: 25))!
+            if now > target { target = calendar.date(from: DateComponents(year: year + 1, month: 12, day: 25))! }
+        }
+        let diff = max(0, Int(target.timeIntervalSince(now)))
         let d = diff / 86400, h = diff % 86400 / 3600, m = diff % 3600 / 60, s = diff % 60
         let label = isComplete ? "COUNTDOWN TO NEXT SANTA TIME" : "COUNTDOWN TO SANTA TIME"
         return String(format: "    %@ .. %02dD %02dH %02dM %02dS", label, d, h, m, s)

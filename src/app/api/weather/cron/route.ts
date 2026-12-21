@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
-import { FLIGHT_START, FLIGHT_END } from '@/lib/flight-window'
+import { FLIGHT_START, FLIGHT_END, LIVE_FLIGHT_FILE } from '@/lib/flight-window'
 
 /**
  * Cron endpoint to pre-fetch weather for upcoming timezones
@@ -109,7 +109,7 @@ export async function GET() {
   }
   
   // Load flight data
-  const csvPath = path.join(process.cwd(), 'public', '2025_santa_tracker.csv')
+  const csvPath = path.join(process.cwd(), 'public', `${LIVE_FLIGHT_FILE}.csv`)
   
   if (!fs.existsSync(csvPath)) {
     return NextResponse.json({ error: 'Flight data not found' }, { status: 404 })

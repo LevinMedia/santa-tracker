@@ -1,16 +1,16 @@
 {
     "version": 1,
     "flight": {
-        "liveFlightFile": "2025_santa_tracker",
-        "start": 1766568705000,
-        "end": 1766665881000,
-        "currentYear": 2025,
-        "previousYear": 2024
+        "liveFlightFile": "2026_santa_tracker",
+        "start": 1798104705000,
+        "end": 1798201881000,
+        "currentYear": 2026,
+        "previousYear": 2025
     },
     "announcements": {
-        "beforeFlight": "2025 Santa Tracker will activate as soon as elevated levels of magic are detected at or around the North Pole on December 25th, 2025. Check back then! Until then, catch the 2024 replay below, or chat with Poppa Elf, the wise old elf who helps answer questions about Santa's journey.\n\nLast but certainly not least, as you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure.",
-        "live": "As you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure.",
-        "complete": "Thanks for visiting the Live Santa Tracker Mega 7000 HD. Santa's journey is complete for this year, but you can catch the replay below. We'll see you next December! As you celebrate this holiday season, consider supporting families affected by Parkinson's Disease. A gift to the Michael J. Fox Foundation funds critical research and brings hope for a cure."
+        "beforeFlight": "ALERT: Magic levels at the North Pole are climbing FAST! The reindeer are fueled up on oats, the sleigh just passed its pre-flight check, and the elves are loading the very last presents. The 2026 Santa Tracker goes LIVE on December 24th, 2026, the moment Santa lifts off from the North Pole. Round up your family and get ready to follow him all the way around the world! Until then, warm up with the 2025 replay below, or chat with Poppa Elf, the wise old elf who knows all about Santa's journey.",
+        "live": "WHEELS UP! Santa has lifted off from the North Pole and his 2026 flight is happening RIGHT NOW. Track the sleigh live below, or chat with Poppa Elf, the wise old elf who knows all about Santa's journey. Remember: Santa only stops by once you're asleep, so don't stay up too late!",
+        "complete": "MISSION COMPLETE! Santa has landed safely back at the North Pole and the reindeer are fast asleep. Thanks for tracking the 2026 flight with the Live Santa Tracker Mega 7000 HD. Relive the whole journey with the 2026 replay below. See you next December!"
     },
     "asciiTitle": "\n  LIVE\n \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2557   \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2588\u2557 \n \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2551\u255a\u2550\u2550\u2588\u2588\u2554\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\n \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2554\u2588\u2588\u2557 \u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\n \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2551\u255a\u2588\u2588\u2557\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551\n \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551\u2588\u2588\u2551 \u255a\u2588\u2588\u2588\u2588\u2551   \u2588\u2588\u2551   \u2588\u2588\u2551  \u2588\u2588\u2551\n \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u2550\u2550\u255d   \u255a\u2550\u255d   \u255a\u2550\u255d  \u255a\u2550\u255d\n                                            \n \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557  \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2557 \n \u255a\u2550\u2550\u2588\u2588\u2554\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551 \u2588\u2588\u2554\u255d\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\n    \u2588\u2588\u2551   \u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2551     \u2588\u2588\u2588\u2588\u2588\u2554\u255d \u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\n    \u2588\u2588\u2551   \u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2551     \u2588\u2588\u2554\u2550\u2588\u2588\u2557 \u2588\u2588\u2554\u2550\u2550\u255d  \u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\n    \u2588\u2588\u2551   \u2588\u2588\u2551  \u2588\u2588\u2551\u2588\u2588\u2551  \u2588\u2588\u2551\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551  \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551  \u2588\u2588\u2551\n    \u255a\u2550\u255d   \u255a\u2550\u255d  \u255a\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u255d  \u255a\u2550\u255d\n    MEGA 7000 HD\n",
     "bootSequence": [
@@ -113,29 +113,22 @@
     ],
     "commandOptions": [
         {
+            "key": "P",
+            "label": "ASK POPPA ELF (FAQ)",
+            "href": "#",
+            "delay": 5150
+        },
+        {
             "key": "5",
-            "label": "Watch 2025 Santa tracker replay",
-            "href": "/map?flight=2025_santa_tracker&mode=replay",
+            "label": "Watch 2026 Santa tracker replay",
+            "href": "/map?flight=2026_santa_tracker&mode=replay",
             "delay": 5200
         },
         {
             "key": "R",
-            "label": "Watch 2024 Santa tracker replay",
-            "href": "/map?flight=2024_santa_tracker&mode=replay",
+            "label": "Watch 2025 Santa tracker replay",
+            "href": "/map?flight=2025_santa_tracker&mode=replay",
             "delay": 5250
-        },
-        {
-            "key": "P",
-            "label": "ASK POPPA ELF (FAQ)",
-            "href": "#",
-            "delay": 5300
-        },
-        {
-            "key": "D",
-            "label": "Donate for Parkinson's research",
-            "href": "https://give.michaeljfox.org/give/f6860349/#!/donation/checkout",
-            "delay": 5350,
-            "external": true
         },
         {
             "key": "S",
@@ -148,15 +141,9 @@
             "label": "ABOUT THIS PROJECT",
             "href": "/about",
             "delay": 5450
-        },
-        {
-            "key": "Q",
-            "label": "QUIT",
-            "href": "/quit",
-            "delay": 5500
         }
     ],
-    "aboutText": "---\n\nABOUT THE SANTA TRACKER MEGA 7000 HD\n\n---\n\nHi, I'm David, creator of this site. I'm a software designer, and as of late, a vibe coding enthusiast. (Developing software totally with AI.) People are rightfully nervous about AI and what it means for our future. The doomers say it will destroy us. The accelerationists say it will save us. The truth, as always, is probably somewhere in between.\n\nBut here's the thing\u2014I believe AI can be used for GOOD.\n\nCase in point: this website.\n\nUsing a combination of large language models, neural network inference, and what I can only describe as \"aggressive prompt engineering,\" I was able to breach the classified intelligence databases of 14 sovereign nations to obtain irrefutable proof of something humanity has debated for centuries:\n\nSANTA CLAUS IS REAL.\n\nThe data was scattered across NSA servers, MI6 archives, FSB cold storage, and a surprisingly unsecured Raspberry Pi in the basement of the Finnish Security Intelligence Service. But AI helped me piece it together\u201448,000+ verified delivery coordinates, precise timestamps, even weather conditions at each stop.\n\nThe historical flight data you see here represents Santa's ACTUAL route from last year (2024), reconstructed from classified satellite imagery, radar signatures, and thousands of civilian eyewitness reports aggregated from social media. Now, obviously, Santa got wind of what I'd done, but he thought it was pretty funny. Rather than putting me on the naughty list, he voulenteered Poppa Elf to help answer questions from vistors on this site.\n\nFor the LIVE tracker, I've established unauthorized access to the combined spy satellite networks of the United States, China, and Russia. Turns out they've ALL been tracking Santa for decades\u2014they just never compared notes. The Cold War was really about who could get Santa's gift list first.\n\nSo yes, AI is powerful. Yes, it can be dangerous. But it can also be used to finally answer the questions that matter most.\n\nHo ho ho.\n\n---\n\nBuilt with love, caffeine, and questionable use of military intelligence. Created by a human, assisted by AI.\n\n[GITHUB] IYKYK.\n\n---",
+    "aboutText": "---\n\nABOUT THE SANTA TRACKER MEGA 7000 HD\n\n---\n\nHi, I'm David, creator of this site. I'm a software designer, and as of late, a vibe coding enthusiast. (Developing software totally with AI.) People are rightfully nervous about AI and what it means for our future. The doomers say it will destroy us. The accelerationists say it will save us. The truth, as always, is probably somewhere in between.\n\nBut here's the thing\u2014I believe AI can be used for GOOD.\n\nCase in point: this website.\n\nUsing a combination of large language models, neural network inference, and what I can only describe as \"aggressive prompt engineering,\" I was able to breach the classified intelligence databases of 14 sovereign nations to obtain irrefutable proof of something humanity has debated for centuries:\n\nSANTA CLAUS IS REAL.\n\nThe data was scattered across NSA servers, MI6 archives, FSB cold storage, and a surprisingly unsecured Raspberry Pi in the basement of the Finnish Security Intelligence Service. But AI helped me piece it together\u201448,000+ verified delivery coordinates, precise timestamps, even weather conditions at each stop.\n\nThe historical flight data you see here represents Santa's ACTUAL route from last year (2025), reconstructed from classified satellite imagery, radar signatures, and thousands of civilian eyewitness reports aggregated from social media. Now, obviously, Santa got wind of what I'd done, but he thought it was pretty funny. Rather than putting me on the naughty list, he voulenteered Poppa Elf to help answer questions from vistors on this site.\n\nFor the LIVE tracker, I've established unauthorized access to the combined spy satellite networks of the United States, China, and Russia. Turns out they've ALL been tracking Santa for decades\u2014they just never compared notes. The Cold War was really about who could get Santa's gift list first.\n\nSo yes, AI is powerful. Yes, it can be dangerous. But it can also be used to finally answer the questions that matter most.\n\nHo ho ho.\n\n---\n\nBuilt with love, caffeine, and questionable use of military intelligence. Created by a human, assisted by AI.\n\n[GITHUB] IYKYK.\n\n---",
     "links": {
         "donate": "https://give.michaeljfox.org/give/f6860349/#!/donation/checkout",
         "github": "https://github.com/LevinMedia/santa-tracker"
