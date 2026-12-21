@@ -79,7 +79,7 @@ export const searchStopsByLocationTool = tool({
       if (country) searchDesc.push(`country "${country}"`)
       const searchDescription = searchDesc.join(' in ')
       
-      let response = `Oh my snowflakes! Santa made ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'} in ${searchDescription} during his ${RECORDED_FLIGHT_YEAR} flight!\n\n`
+      let response = `Santa made ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'} in ${searchDescription} during his ${RECORDED_FLIGHT_YEAR} flight!\n\n`
       
       // Show a sample of locations (limit to first 10 for readability)
       const displayLocations = locationList.slice(0, 10)

@@ -18,6 +18,7 @@ import {
 import Snowfall from '@/components/Snowfall'
 import PoppaElfChat from '@/components/PoppaElfChat'
 import { REOPEN_POPPA_ELF_KEY } from '@/lib/poppa-elf/voice-session'
+import { unlockSounds } from '@/lib/poppa-elf/sounds'
 import AboutDrawer from '@/components/AboutDrawer'
 
 type Phase = 'before' | 'live' | 'complete'
@@ -491,6 +492,8 @@ function HomeContent() {
       }
 
       if (key === 'P') {
+        // Still inside the tap, so mobile browsers allow Poppa Elf's ring and startup sounds
+        unlockSounds()
         setUserInput('')
         setIsPoppaElfOpen(true)
         return

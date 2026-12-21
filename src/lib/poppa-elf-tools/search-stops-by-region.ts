@@ -104,7 +104,7 @@ function formatStopsResponse(stops: FlightStop[], region: string): string {
     const countryList = Array.from(countries).sort()
     const countryCount = countryList.length
     
-    let response = `Oh my snowflakes! Santa visited ${countryList.length} countr${countryCount === 1 ? 'y' : 'ies'} in the ${region} region during his ${RECORDED_FLIGHT_YEAR} flight, for a total of ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'}!\n\n`
+    let response = `Santa visited ${countryList.length} countr${countryCount === 1 ? 'y' : 'ies'} in the ${region} region during his ${RECORDED_FLIGHT_YEAR} flight, for a total of ${stops.length.toLocaleString()} stop${stops.length === 1 ? '' : 's'}!\n\n`
     
     // Show a sample of countries (limit to first 10 for readability)
     const displayCountries = countryList.slice(0, 10)
