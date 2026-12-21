@@ -17,6 +17,7 @@ import {
 } from '@/lib/app-content'
 import Snowfall from '@/components/Snowfall'
 import PoppaElfChat from '@/components/PoppaElfChat'
+import { REOPEN_POPPA_ELF_KEY } from '@/lib/poppa-elf/voice-session'
 import AboutDrawer from '@/components/AboutDrawer'
 
 type Phase = 'before' | 'live' | 'complete'
@@ -222,6 +223,19 @@ function HomeContent() {
 
   const replace = useCallback((id: string, text: string) => {
     setLines(prev => prev.map(line => (line.id === id ? { ...line, text } : line)))
+  }, [])
+
+  // Reopen Poppa Elf if the page reloaded so the browser would ask for the mic again
+  useEffect(() => {
+    const reopen = setTimeout(() => {
+      try {
+        // PoppaElfChat clears the flag once it has rung again
+        if (sessionStorage.getItem(REOPEN_POPPA_ELF_KEY)) setIsPoppaElfOpen(true)
+      } catch {
+        // Storage blocked; nothing to reopen
+      }
+    }, 0)
+    return () => clearTimeout(reopen)
   }, [])
 
   // Keep the newest output in view
