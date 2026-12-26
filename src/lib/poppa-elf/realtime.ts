@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'crypto'
 import { RunContext } from '@openai/agents'
-import { poppaElfTools } from '@/lib/poppa-elf-tools'
-import { POPPA_ELF_INSTRUCTIONS, POPPA_ELF_VOICE_INSTRUCTIONS } from '@/lib/poppa-elf/instructions'
+import { getPoppaElfTools } from '@/lib/poppa-elf-tools'
+import { recordedFlightYear } from '@/lib/flight-data'
+import { poppaElfInstructions, POPPA_ELF_VOICE_INSTRUCTIONS } from '@/lib/poppa-elf/instructions'
 
 /** Longest a single voice session may run before the app signs off and hangs up */
 export const MAX_VOICE_SESSION_SECONDS = 270
@@ -33,19 +34,22 @@ type FunctionToolLike = {
   invoke: (runContext: RunContext, input: string) => Promise<unknown>
 }
 
-const toolsByName = new Map<string, FunctionToolLike>(
-  (poppaElfTools as unknown as FunctionToolLike[]).map((tool) => [tool.name, tool])
-)
+// Poppa Elf's tools for a flight year, by name
+function toolsByName(year: number): Map<string, FunctionToolLike> {
+  return new Map((getPoppaElfTools(year) as unknown as FunctionToolLike[]).map((tool) => [tool.name, tool]))
+}
 
 /**
  * Session config for a Poppa Elf Realtime voice call. It's built on the server
- * so the app can't change the prompt, voice, or tools.
+ * so the app can't change the prompt, voice, or tools. `year` is the flight the
+ * session talks about; the same year goes into the session's tool token so the
+ * tools keep reading that flight even if FLIGHT_END passes mid-call.
  */
-export function buildRealtimeSessionConfig() {
+export function buildRealtimeSessionConfig(year: number = recordedFlightYear()) {
   return {
     type: 'realtime',
     model: REALTIME_MODEL,
-    instructions: `${POPPA_ELF_INSTRUCTIONS}\n\n${POPPA_ELF_VOICE_INSTRUCTIONS}`,
+    instructions: `${poppaElfInstructions(year)}\n\n${POPPA_ELF_VOICE_INSTRUCTIONS}`,
     output_modalities: ['audio'],
     max_output_tokens: 1024,
     audio: {
@@ -57,7 +61,7 @@ export function buildRealtimeSessionConfig() {
       },
       output: { voice: REALTIME_VOICE },
     },
-    tools: [...toolsByName.values()].map((tool) => ({
+    tools: [...toolsByName(year).values()].map((tool) => ({
       type: 'function',
       name: tool.name,
       description: tool.description,
@@ -67,9 +71,12 @@ export function buildRealtimeSessionConfig() {
   }
 }
 
-/** Runs one of Poppa Elf's tools by name with the JSON arguments the model produced */
-export async function runPoppaElfTool(name: string, argumentsJson: string): Promise<string> {
-  const tool = toolsByName.get(name)
+/**
+ * Runs one of Poppa Elf's tools by name with the JSON arguments the model
+ * produced, against the flight year the voice session was started with
+ */
+export async function runPoppaElfTool(name: string, argumentsJson: string, year: number): Promise<string> {
+  const tool = toolsByName(year).get(name)
   if (!tool) {
     throw new UnknownToolError(name)
   }
@@ -96,15 +103,16 @@ function sign(payload: string): string {
   return createHmac('sha256', tokenSecret()).update(payload).digest('base64url')
 }
 
-export function createToolToken(): { token: string; sessionId: string; expiresAt: number } {
+/** `year` is the flight year the session's prompt and tool descriptions were built for */
+export function createToolToken(year: number): { token: string; sessionId: string; expiresAt: number } {
   const sessionId = randomUUID()
   // A little slack past the session cap so a last tool call can still finish
   const expiresAt = Date.now() + (MAX_VOICE_SESSION_SECONDS + 60) * 1000
-  const payload = Buffer.from(JSON.stringify({ sid: sessionId, exp: expiresAt })).toString('base64url')
+  const payload = Buffer.from(JSON.stringify({ sid: sessionId, exp: expiresAt, yr: year })).toString('base64url')
   return { token: `${payload}.${sign(payload)}`, sessionId, expiresAt }
 }
 
-export function verifyToolToken(token: string | null | undefined): { sessionId: string } | null {
+export function verifyToolToken(token: string | null | undefined): { sessionId: string; year: number } | null {
   if (!token) return null
   const [payload, signature] = token.split('.')
   if (!payload || !signature) return null
@@ -114,9 +122,11 @@ export function verifyToolToken(token: string | null | undefined): { sessionId: 
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null
 
   try {
-    const { sid, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'))
+    const { sid, exp, yr } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'))
     if (typeof sid !== 'string' || typeof exp !== 'number' || exp < Date.now()) return null
-    return { sessionId: sid }
+    // Tokens signed before the year was added: fall back to the current rule
+    const year = Number.isInteger(yr) ? (yr as number) : recordedFlightYear()
+    return { sessionId: sid, year }
   } catch {
     return null
   }

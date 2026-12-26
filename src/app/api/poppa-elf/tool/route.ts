@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
   try {
     console.log('[Poppa Elf Voice] Tool call:', name)
-    const output = await runPoppaElfTool(name, args)
+    const output = await runPoppaElfTool(name, args, session.year)
     return NextResponse.json({ output })
   } catch (error) {
     if (error instanceof UnknownToolError) {

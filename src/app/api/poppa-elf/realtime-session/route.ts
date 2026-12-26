@@ -1,6 +1,7 @@
 import { track } from '@vercel/analytics/server'
 import { after, NextRequest, NextResponse } from 'next/server'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
+import { recordedFlightYear } from '@/lib/flight-data'
 import {
   buildRealtimeSessionConfig,
   createToolToken,
@@ -55,9 +56,11 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // Fix the flight year once so the prompt and the tool token agree for the whole call
+  const flightYear = recordedFlightYear()
   const form = new FormData()
   form.set('sdp', sdp)
-  form.set('session', JSON.stringify(buildRealtimeSessionConfig()))
+  form.set('session', JSON.stringify(buildRealtimeSessionConfig(flightYear)))
 
   const headers: Record<string, string> = { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }
   if (deviceId) headers['OpenAI-Safety-Identifier'] = safetyIdentifier(deviceId)
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest) {
   }
 
   const answerSdp = await response.text()
-  const { token, sessionId } = createToolToken()
+  const { token, sessionId } = createToolToken(flightYear)
 
   // OpenAI returns the call's URL in Location, e.g. /v1/realtime/calls/{call_id}
   const callId = response.headers.get('location')?.split('/').filter(Boolean).pop() ?? null

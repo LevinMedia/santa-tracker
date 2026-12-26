@@ -1,12 +1,15 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { previousFlightYear } from '@/lib/app-content'
+import { latestCompletedFlightYear } from '@/lib/app-content'
 
 /**
- * The completed flight Poppa Elf answers questions about: last year's, so he
- * never spoils this year's route before (or while) Santa flies it.
+ * The flight Poppa Elf answers questions about: the most recent completed one.
+ * Checked per request (not at module load) so a long-running server switches to
+ * this year's flight the moment it ends, and he never spoils it before then.
  */
-export const RECORDED_FLIGHT_YEAR = previousFlightYear
+export function recordedFlightYear(now = Date.now()) {
+  return latestCompletedFlightYear(now)
+}
 
 /**
  * Flight stop data structure matching the CSV format
@@ -105,32 +108,33 @@ function parseFlightData(csvContent: string): FlightStop[] {
   return stops
 }
 
-// Cache for parsed flight data
-let cachedStops: FlightStop[] | null = null
+// Parsed flight data, cached per flight year
+const cachedStops = new Map<number, FlightStop[]>()
 
 /**
- * Load and cache flight data from the CSV file
- * This is called once and cached in memory for performance
+ * Load and cache a flight year's data from its CSV file
+ * Each year is parsed once and kept in memory for performance
  */
-export function loadFlightData(): FlightStop[] {
-  if (cachedStops) {
-    return cachedStops
+export function loadFlightData(year: number): FlightStop[] {
+  const cached = cachedStops.get(year)
+  if (cached) {
+    return cached
   }
-  
-  const csvPath = join(process.cwd(), 'public', `${RECORDED_FLIGHT_YEAR}_santa_tracker.csv`)
-  const csvContent = readFileSync(csvPath, 'utf-8')
-  cachedStops = parseFlightData(csvContent)
-  
-  return cachedStops
+
+  const csvPath = join(process.cwd(), 'public', `${year}_santa_tracker.csv`)
+  const stops = parseFlightData(readFileSync(csvPath, 'utf-8'))
+  cachedStops.set(year, stops)
+  return stops
 }
 
 /**
  * Get a specific stop by stop number
  * @param stopNumber The stop number to look up
+ * @param year The flight year to read
  * @returns The flight stop data or null if not found
  */
-export function getStopByNumber(stopNumber: number): FlightStop | null {
-  const stops = loadFlightData()
+export function getStopByNumber(stopNumber: number, year: number): FlightStop | null {
+  const stops = loadFlightData(year)
   const stop = stops.find(s => s.stop_number === stopNumber)
   return stop || null
 }
@@ -138,14 +142,15 @@ export function getStopByNumber(stopNumber: number): FlightStop | null {
 /**
  * Search stops by location (exact match)
  * @param options Search options with city, country, and/or state_province
+ * @param year The flight year to read
  * @returns Array of matching flight stops
  */
 export function searchStopsByLocation(options: {
   city?: string
   country?: string
   state_province?: string
-}): FlightStop[] {
-  const stops = loadFlightData()
+}, year: number): FlightStop[] {
+  const stops = loadFlightData(year)
   
   return stops.filter(stop => {
     if (options.city && stop.city.toLowerCase() !== options.city.toLowerCase()) {
@@ -259,10 +264,11 @@ export function parseTime(timeStr: string): number | null {
 /**
  * Search stops by UTC time (hour only)
  * @param utcHour Hour in UTC (0-23)
+ * @param year The flight year to read
  * @returns Array of matching flight stops
  */
-export function searchStopsByUTCTime(utcHour: number): FlightStop[] {
-  const stops = loadFlightData()
+export function searchStopsByUTCTime(utcHour: number, year: number): FlightStop[] {
+  const stops = loadFlightData(year)
   
   return stops.filter(stop => {
     // Parse the UTC time to get the hour
@@ -392,10 +398,11 @@ export const REGION_BOUNDS: Record<string, RegionBounds> = {
 /**
  * Search stops by geographic region using lat/lng bounds
  * @param bounds Region bounds (minLat, maxLat, minLng, maxLng)
+ * @param year The flight year to read
  * @returns Array of matching flight stops within the bounds
  */
-export function searchStopsByRegion(bounds: RegionBounds): FlightStop[] {
-  const stops = loadFlightData()
+export function searchStopsByRegion(bounds: RegionBounds, year: number): FlightStop[] {
+  const stops = loadFlightData(year)
   
   return stops.filter(stop => {
     return stop.lat >= bounds.minLat &&
