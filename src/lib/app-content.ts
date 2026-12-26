@@ -5,7 +5,7 @@
  * seasonal text changes in one place and ships with a normal deploy.
  */
 
-import { LIVE_FLIGHT_FILE } from '@/lib/flight-window'
+import { FLIGHT_END, LIVE_FLIGHT_FILE } from '@/lib/flight-window'
 
 // No longer in the menu; still sent in /api/app-config because shipped iOS builds expect links.donate
 export const DONATE_URL = 'https://give.michaeljfox.org/give/f6860349/#!/donation/checkout'
@@ -68,6 +68,14 @@ export const BOOT_SEQUENCE: BootLine[] = [
 export const currentFlightYear = Number(LIVE_FLIGHT_FILE.split('_')[0])
 export const previousFlightYear = currentFlightYear - 1
 
+/**
+ * The most recent flight that has finished: this year's once FLIGHT_END has passed,
+ * otherwise last year's. Never this year's route before or during the flight.
+ */
+export function latestCompletedFlightYear(now = Date.now()) {
+  return now > FLIGHT_END ? currentFlightYear : previousFlightYear
+}
+
 export const MENU_ITEMS: MenuItem[] = [
   { type: 'hr', delay: 2200 },
   { text: '', delay: 2300 },
@@ -127,7 +135,7 @@ SANTA CLAUS IS REAL.
 
 The data was scattered across NSA servers, MI6 archives, FSB cold storage, and a surprisingly unsecured Raspberry Pi in the basement of the Finnish Security Intelligence Service. But AI helped me piece it together—48,000+ verified delivery coordinates, precise timestamps, even weather conditions at each stop.
 
-The historical flight data you see here represents Santa's ACTUAL route from last year (2025), reconstructed from classified satellite imagery, radar signatures, and thousands of civilian eyewitness reports aggregated from social media. Now, obviously, Santa got wind of what I'd done, but he thought it was pretty funny. Rather than putting me on the naughty list, he voulenteered Poppa Elf to help answer questions from vistors on this site.
+The historical flight data you see here represents Santa's ACTUAL route from his most recent completed flight, reconstructed from classified satellite imagery, radar signatures, and thousands of civilian eyewitness reports aggregated from social media. Now, obviously, Santa got wind of what I'd done, but he thought it was pretty funny. Rather than putting me on the naughty list, he voulenteered Poppa Elf to help answer questions from vistors on this site.
 
 For the LIVE tracker, I've established unauthorized access to the combined spy satellite networks of the United States, China, and Russia. Turns out they've ALL been tracking Santa for decades—they just never compared notes. The Cold War was really about who could get Santa's gift list first.
 

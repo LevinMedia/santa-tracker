@@ -1,21 +1,31 @@
 import { Agent, run } from '@openai/agents'
 import { track } from '@vercel/analytics/server'
 import { NextRequest } from 'next/server'
-import { poppaElfTools } from '@/lib/poppa-elf-tools'
-import { POPPA_ELF_INSTRUCTIONS } from '@/lib/poppa-elf/instructions'
+import { recordedFlightYear } from '@/lib/flight-data'
+import { getPoppaElfTools } from '@/lib/poppa-elf-tools'
+import { poppaElfInstructions } from '@/lib/poppa-elf/instructions'
 
-// Create the Poppa Elf agent with tools
+// One Poppa Elf agent per flight year, so he moves to this year's flight as soon as it ends
 // Note: Model is configured via environment or SDK defaults
-// The error mentioned "gpt-4.1" which may have a 30k TPM limit
-const poppaElfAgent = new Agent({
-  name: 'Poppa Elf',
-  instructions: POPPA_ELF_INSTRUCTIONS,
-  tools: poppaElfTools,
-})
+const agentsByYear = new Map<number, Agent>()
+
+function poppaElfAgentFor(year: number) {
+  let agent = agentsByYear.get(year)
+  if (!agent) {
+    agent = new Agent({
+      name: 'Poppa Elf',
+      instructions: poppaElfInstructions(year),
+      tools: getPoppaElfTools(year),
+    })
+    agentsByYear.set(year, agent)
+  }
+  return agent
+}
 
 export async function POST(req: NextRequest) {
   try {
     const { messages } = await req.json()
+    const poppaElfAgent = poppaElfAgentFor(recordedFlightYear())
 
     if (!messages || !Array.isArray(messages)) {
       return new Response('Invalid request: messages array required', { status: 400 })
@@ -56,7 +66,7 @@ export async function POST(req: NextRequest) {
     // Log approximate token counts for debugging (rough estimate: 1 token ≈ 4 chars)
     if (process.env.NODE_ENV === 'development') {
       const messageTokens = Math.ceil(fullMessage.length / 4)
-      const systemPromptTokens = Math.ceil(POPPA_ELF_INSTRUCTIONS.length / 4)
+      const systemPromptTokens = Math.ceil((poppaElfAgent.instructions as string).length / 4)
       console.log('Token estimates:', {
         systemPrompt: systemPromptTokens,
         message: messageTokens,

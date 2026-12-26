@@ -1,31 +1,38 @@
 /**
  * Poppa Elf Tools
- * 
- * Central export for all Poppa Elf agent tools.
- * Import tools from here to add them to the agent.
+ *
+ * Every tool Poppa Elf can use, shared by the text chat agent and Realtime voice.
+ * Tools are built per flight year, so they switch to this year's flight as soon
+ * as it's over, even on a server that's been running since before then.
  */
 
-export { getStopByNumberTool } from './get-stop-by-number'
-export { searchStopsByLocationTool } from './search-stops-by-location'
-export { getStopsByTimeTool } from './get-stops-by-time'
-export { calculateStatisticsTool } from './calculate-statistics'
-export { findNearestStopByLocationNameTool } from './find-nearest-stop-by-location-name'
-export { searchStopsByRegionTool } from './search-stops-by-region'
+import { recordedFlightYear } from '@/lib/flight-data'
+import { createGetStopByNumberTool } from './get-stop-by-number'
+import { createSearchStopsByLocationTool } from './search-stops-by-location'
+import { createGetStopsByTimeTool } from './get-stops-by-time'
+import { createCalculateStatisticsTool } from './calculate-statistics'
+import { createFindNearestStopByLocationNameTool } from './find-nearest-stop-by-location-name'
+import { createSearchStopsByRegionTool } from './search-stops-by-region'
 
+function createPoppaElfTools(year: number) {
+  return [
+    createGetStopByNumberTool(year),
+    createSearchStopsByLocationTool(year),
+    createGetStopsByTimeTool(year),
+    createCalculateStatisticsTool(year),
+    createFindNearestStopByLocationNameTool(year),
+    createSearchStopsByRegionTool(year),
+  ]
+}
 
-import { getStopByNumberTool } from './get-stop-by-number'
-import { searchStopsByLocationTool } from './search-stops-by-location'
-import { getStopsByTimeTool } from './get-stops-by-time'
-import { calculateStatisticsTool } from './calculate-statistics'
-import { findNearestStopByLocationNameTool } from './find-nearest-stop-by-location-name'
-import { searchStopsByRegionTool } from './search-stops-by-region'
+const toolsByYear = new Map<number, ReturnType<typeof createPoppaElfTools>>()
 
-// Every tool Poppa Elf can use, shared by the text chat agent and Realtime voice
-export const poppaElfTools = [
-  getStopByNumberTool,
-  searchStopsByLocationTool,
-  getStopsByTimeTool,
-  calculateStatisticsTool,
-  findNearestStopByLocationNameTool,
-  searchStopsByRegionTool,
-]
+/** Poppa Elf's tools for a flight year (the most recent completed flight by default) */
+export function getPoppaElfTools(year = recordedFlightYear()) {
+  let tools = toolsByYear.get(year)
+  if (!tools) {
+    tools = createPoppaElfTools(year)
+    toolsByYear.set(year, tools)
+  }
+  return tools
+}

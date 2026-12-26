@@ -1,5 +1,5 @@
 import { FLIGHT_END, FLIGHT_START, LIVE_FLIGHT_FILE } from '@/lib/flight-window'
-import { currentFlightYear, previousFlightYear } from '@/lib/app-content'
+import { latestCompletedFlightYear } from '@/lib/app-content'
 import MapPageClient from './MapPageClient'
 
 interface MapPageProps {
@@ -18,7 +18,7 @@ export default async function MapPage({ searchParams }: MapPageProps) {
   // replay once he's done, and last year's replay before then (never this year's route early)
   if (!params.flight) {
     if (inLiveWindow) return <MapPageClient flightParam={LIVE_FLIGHT_FILE} mode="live" />
-    const year = now > FLIGHT_END ? currentFlightYear : previousFlightYear
+    const year = latestCompletedFlightYear(now)
     return <MapPageClient flightParam={`${year}_santa_tracker`} mode="replay" />
   }
 
